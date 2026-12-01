@@ -176,7 +176,7 @@ export async function renderProjects(container: HTMLElement, request: AdminFetch
       content.innerHTML = `<form class="workspace-form workspace-entry">${basicFields(current)}
         <label>Completion date<input type="date" name="completionDate" value="${current.completionDate}"></label>
         ${current.links.length ? `<div class="workspace-actions workspace-full">${current.links.map(link => `<a href="${escape(link.url)}" target="_blank" rel="noopener noreferrer">${escape(link.label)}</a>`).join('')}</div>` : ''}
-        <div class="workspace-actions workspace-full"><button type="submit" class="owner-primary">Save project</button>${current.id ? '<button type="button" data-remove>Delete project</button>' : ''}</div></form>`;
+        <div class="workspace-actions workspace-full"><button type="submit" class="owner-primary">Save project</button>${current.id ? '<button type="button" class="table-action-btn table-action-delete" data-remove>Delete project</button>' : ''}</div></form>`;
       const form = content.querySelector('form')!;
       form.onsubmit = event => {
         event.preventDefault();
@@ -186,14 +186,14 @@ export async function renderProjects(container: HTMLElement, request: AdminFetch
       content.innerHTML = `<div class="workspace-actions"><button type="button" data-task="new">Add task</button></div><div data-task-form></div>${current.tasks.map((task, index) => `<article class="workspace-entry">
         <strong>${escape(task.title)}</strong><p>${task.status} · ${task.priority} · ${task.dueDate || 'No deadline'}</p>
         <ul>${task.checklist.map(item => `<li>${item.done ? '✓ ' : ''}${escape(item.text)}</li>`).join('')}</ul>
-        <div class="workspace-actions"><button type="button" data-task="${task.id}">Edit task</button>${task.status !== 'Completed' ? `<button type="button" data-done="${task.id}">Complete</button>` : ''}
-        ${index ? `<button type="button" data-up="${task.id}">Move up</button>` : ''}<button type="button" data-delete-task="${task.id}">Delete task</button></div></article>`).join('')}`;
+        <div class="workspace-actions"><button type="button" class="table-action-btn table-action-edit" data-task="${task.id}">Edit task</button>${task.status !== 'Completed' ? `<button type="button" class="table-action-btn" data-done="${task.id}">Complete</button>` : ''}
+        ${index ? `<button type="button" class="table-action-btn" data-up="${task.id}">Move up</button>` : ''}<button type="button" class="table-action-btn table-action-delete" data-delete-task="${task.id}">Delete task</button></div></article>`).join('')}`;
     } else if (section === 'Timeline') {
       content.innerHTML = `<h3>Timeline</h3>
         <div class="workspace-form"><label>From<input type="date" data-timeline-from></label><label>Through<input type="date" data-timeline-through></label></div>
         <div class="workspace-table-wrap"><table class="workspace-table"><thead><tr><th>Date</th><th>Event</th><th>Type</th></tr></thead><tbody data-timeline></tbody></table></div>
         <p class="owner-hint">${current.startDate && current.dueDate ? `${Math.round((Date.parse(current.dueDate) - Date.parse(current.startDate)) / 86400000) + 1} calendar days` : 'Set project dates to see overall duration.'}</p>
-        <h3>Milestones</h3>${current.milestones.map(item => `<div class="workspace-actions"><span>${escape(item.title)} · ${item.date}${item.done ? ' · Completed' : ''}</span><button type="button" data-milestone="${item.id}">Edit</button><button type="button" data-delete-milestone="${item.id}">Delete</button></div>`).join('')}
+        <h3>Milestones</h3>${current.milestones.map(item => `<div class="workspace-actions"><span>${escape(item.title)} · ${item.date}${item.done ? ' · Completed' : ''}</span><span class="table-row-actions"><button type="button" class="table-action-btn table-action-edit" data-milestone="${item.id}">Edit</button><button type="button" class="table-action-btn table-action-delete" data-delete-milestone="${item.id}">Delete</button></span></div>`).join('')}
         <button class="owner-primary" type="button" data-milestone="new">Add milestone</button><div data-milestone-form></div>`;
       const from = content.querySelector<HTMLInputElement>('[data-timeline-from]')!;
       const through = content.querySelector<HTMLInputElement>('[data-timeline-through]')!;
@@ -207,7 +207,7 @@ export async function renderProjects(container: HTMLElement, request: AdminFetch
     } else if (section === 'Notes') {
       content.innerHTML = `<div class="workspace-actions"><button type="button" data-note="new">Add note</button></div><div data-note-form></div>
         ${[...current.notes].reverse().map(note => `<article class="workspace-entry"><p class="owner-hint">${note.at ? localTime(note.at) : ''}</p><p class="workspace-prewrap">${escape(note.text)}</p>
-        <div class="workspace-actions"><button type="button" data-note="${note.id}">Edit note</button><button type="button" data-delete-note="${note.id}">Delete note</button></div></article>`).join('')}`;
+        <div class="workspace-actions"><button type="button" class="table-action-btn table-action-edit" data-note="${note.id}">Edit note</button><button type="button" class="table-action-btn table-action-delete" data-delete-note="${note.id}">Delete note</button></div></article>`).join('')}`;
     } else if (section === 'Files') {
       content.innerHTML = '<div data-files></div><div class="workspace-form"><label>Cover image<select data-cover><option value="">No cover image</option></select></label><button class="owner-primary" type="button" data-save-files>Save attachments</button></div>';
       let fileIds = current.fileIds;

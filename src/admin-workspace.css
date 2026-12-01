@@ -36,11 +36,91 @@
 .workspace-form .workspace-full { grid-column: 1 / -1; }
 .workspace-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block: 12px; }
 .workspace-status { min-height: 1.4em; font-size: 13.5px; color: var(--muted); }
-.workspace-table-wrap { overflow: auto; max-width: 100%; border-radius: var(--radius-media, 10px); }
+.workspace-table-wrap { overflow-x: auto; overflow-y: visible; -webkit-overflow-scrolling: touch; max-width: 100%; border-radius: var(--radius-media, 10px); }
 .workspace-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .workspace-table :is(td, th) { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
 .workspace-table th { background: var(--surface-sage); font-weight: 600; }
 .workspace-table td { overflow-wrap: anywhere; }
+.workspace-table button { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.workspace-table th.table-actions-col,
+.workspace-table td.table-actions-cell {
+  min-width: 150px;
+  text-align: right;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  vertical-align: middle;
+}
+.workspace-table th.table-actions-col-wide,
+.workspace-table td.table-actions-cell-wide { min-width: 248px; }
+.table-row-actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.workspace-table .table-action-btn,
+.workspace-actions .table-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  min-height: 30px;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 500;
+  border-radius: 8px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  flex-shrink: 0;
+  background: #faf8f5;
+  color: #24221f;
+  border: 1px solid #d8d0c3;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.workspace-table .table-action-btn:hover:not(:disabled),
+.workspace-actions .table-action-btn:hover:not(:disabled) {
+  background: #efebe2;
+  border-color: #c2b8a8;
+  color: #24221f;
+}
+.workspace-table .table-action-delete,
+.workspace-actions .table-action-delete {
+  background: transparent;
+  color: #b44c43;
+  border-color: rgba(180, 76, 67, 0.45);
+}
+.workspace-table .table-action-delete:hover:not(:disabled),
+.workspace-actions .table-action-delete:hover:not(:disabled) {
+  background: rgba(180, 76, 67, 0.09);
+  border-color: #b44c43;
+  color: #963931;
+}
+[data-theme=dark] .workspace-table .table-action-btn,
+[data-theme=dark] .workspace-actions .table-action-btn {
+  background: var(--paper);
+  color: var(--cocoa);
+  border-color: var(--border-strong);
+}
+[data-theme=dark] .workspace-table .table-action-btn:hover:not(:disabled),
+[data-theme=dark] .workspace-actions .table-action-btn:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--sand);
+}
+[data-theme=dark] .workspace-table .table-action-delete,
+[data-theme=dark] .workspace-actions .table-action-delete {
+  background: transparent;
+  color: #f0958c;
+  border-color: rgba(240, 149, 140, 0.42);
+}
+[data-theme=dark] .workspace-table .table-action-delete:hover:not(:disabled),
+[data-theme=dark] .workspace-actions .table-action-delete:hover:not(:disabled) {
+  background: rgba(240, 149, 140, 0.14);
+  border-color: #f0958c;
+  color: #ffb8b1;
+}
 .workspace-stat { padding: 16px; background: var(--surface-alt); border: 1px solid var(--line); border-radius: var(--radius-media, 10px); }
 .workspace-stat strong { display: block; font-size: clamp(20px, 2.8vw, 28px); margin-top: 4px; font-family: var(--serif); font-weight: 500; }
 .workspace-entry { border: 1px solid var(--line); border-radius: var(--radius-card, 12px); padding: 18px; background: var(--cream); }
@@ -61,9 +141,9 @@
   .workspace-panel .workspace-form :is(input, textarea, select) { font-size: 16px; }
 }
 
-.vault-login-table { min-width: 590px; }
+.vault-login-table { min-width: 680px; }
 .vault-login-table .vault-password-mask { min-width: 122px; font-family: var(--mono); }
-.vault-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.vault-row-actions { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .vault-login-editor { margin-bottom: 14px; }
 .vault-login-editor h4, .vault-notes-grid h4 { margin: 0; }
 .vault-setup-key { overflow-wrap: anywhere; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-btn, 8px); background: var(--surface-alt); }

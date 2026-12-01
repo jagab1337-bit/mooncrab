@@ -181,11 +181,11 @@ export async function renderFinance(container: HTMLElement, request: AdminFetch)
       get<HTMLButtonElement>('[data-export]').disabled = !shown.length;
       get<HTMLButtonElement>('[data-add]').disabled = !loaded;
       const empty = !loaded ? 'Waiting for transactions…' : rows.length ? 'No transactions match these filters.' : `No ${kind === 'in' ? 'money in' : 'money out'} recorded for this month.`;
-      get('[data-table]').innerHTML = `<table class="workspace-table finance-table"><thead><tr><th scope="col">Transaction</th><th scope="col">${partyLabel}</th><th scope="col">Date</th><th scope="col" class="finance-amount">Amount</th><th scope="col">Actions</th></tr></thead><tbody>
+      get('[data-table]').innerHTML = `<table class="workspace-table finance-table"><thead><tr><th scope="col">Transaction</th><th scope="col">${partyLabel}</th><th scope="col">Date</th><th scope="col" class="finance-amount">Amount</th><th scope="col" class="table-actions-col">Actions</th></tr></thead><tbody>
         ${shown.length ? shown.map(row => `<tr><td><strong>${escape(row.name)}</strong><span class="finance-category">${escape(row.category)}</span>${row.notes ? `<small class="finance-note">${escape(row.notes)}</small>` : ''}</td>
           <td>${row.parties.map(party => `<span class="finance-contributor">${escape(partyName(party))}${row.parties.length > 1 ? ` <small>${money(party.cents)}</small>` : ''}</span>`).join('')}</td>
           <td><time datetime="${row.date}">${new Date(row.date + 'T00:00:00Z').toLocaleDateString('en-PH', { month:'short', day:'numeric', timeZone:'UTC' })}</time></td>
-          <td class="finance-amount">${money(row.cents)}</td><td><div class="finance-row-actions"><button type="button" data-edit-id="${row.id}">Edit</button><button type="button" data-delete-id="${row.id}">Delete</button></div></td></tr>`).join('') : `<tr><td colspan="5" class="finance-empty">${empty}</td></tr>`}
+          <td class="finance-amount">${money(row.cents)}</td><td class="table-actions-cell"><div class="table-row-actions finance-row-actions"><button type="button" class="table-action-btn table-action-edit" data-edit-id="${row.id}">Edit</button><button type="button" class="table-action-btn table-action-delete" data-delete-id="${row.id}">Delete</button></div></td></tr>`).join('') : `<tr><td colspan="5" class="finance-empty">${empty}</td></tr>`}
       </tbody></table>`;
     }
 

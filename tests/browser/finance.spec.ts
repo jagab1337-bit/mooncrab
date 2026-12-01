@@ -66,6 +66,15 @@ test('two independent ledgers and one month picker on desktop and phone', async 
   const right = (await payable.boundingBox())!;
   expect(right.x).toBeGreaterThan(left.x + left.width - 1);
   expect(right.y).toBe(left.y);
+  // Verify Edit and Delete buttons stay side-by-side horizontally with no text wrapping.
+  const editBtn = receivable.getByRole('button', { name: 'Edit' }).first();
+  const deleteBtn = receivable.getByRole('button', { name: 'Delete' }).first();
+  const editBox = (await editBtn.boundingBox())!;
+  const deleteBox = (await deleteBtn.boundingBox())!;
+  expect(Math.abs(editBox.y - deleteBox.y)).toBeLessThanOrEqual(2);
+  expect(deleteBox.x).toBeGreaterThanOrEqual(editBox.x + editBox.width + 6);
+  expect(editBox.height).toBeLessThanOrEqual(36);
+  expect(deleteBox.height).toBeLessThanOrEqual(36);
   await expect(page.getByLabel('Monthly cash flow').getByText('₱1,500.00', {exact:true})).toBeVisible();
   await receivable.getByRole('searchbox').fill('missing');
   await expect(receivable.getByText('No transactions match these filters.')).toBeVisible();

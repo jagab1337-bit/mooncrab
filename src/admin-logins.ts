@@ -115,12 +115,12 @@ export async function renderLogins(section: HTMLElement, request: AdminFetch): P
     content.innerHTML = `<div class="workspace-actions"><button type="button" data-add-login>Add Login</button><button type="button" data-lock-login>Lock Logins</button></div>
       <div data-login-editor></div>
       <div class="workspace-table-wrap"><table class="workspace-table vault-login-table">
-        <thead><tr><th scope="col">Login</th><th scope="col">Username / email</th><th scope="col">Password</th><th scope="col">Actions</th></tr></thead>
+        <thead><tr><th scope="col">Login</th><th scope="col">Username / email</th><th scope="col">Password</th><th scope="col" class="table-actions-col table-actions-col-wide">Actions</th></tr></thead>
         <tbody>${state.logins.length ? state.logins.map(login => `<tr data-login-id="${login.id}">
           <td><strong>${escape(login.name)}</strong>${login.url ? `<br><a href="${escape(login.url)}" target="_blank" rel="noopener noreferrer">Open login link ↗</a>` : ''}</td>
           <td>${escape(login.username)}</td>
           <td><button class="vault-password-mask" type="button" aria-label="Reveal password for ${escape(login.name)}" title="Hover to reveal. Keyboard users can press Enter.">${masked}</button></td>
-          <td><div class="vault-row-actions"><button type="button" data-copy-password>Copy Password</button><button type="button" data-edit-login>Edit</button><button type="button" data-delete-login>Delete</button></div></td>
+          <td class="table-actions-cell table-actions-cell-wide"><div class="table-row-actions vault-row-actions"><button type="button" class="table-action-btn" data-copy-password>Copy Password</button><button type="button" class="table-action-btn table-action-edit" data-edit-login>Edit</button><button type="button" class="table-action-btn table-action-delete" data-delete-login>Delete</button></div></td>
         </tr>`).join('') : '<tr><td colspan="4">No saved logins yet.</td></tr>'}</tbody>
       </table></div>`;
     content.querySelector<HTMLButtonElement>('[data-add-login]')!.onclick = () => openEditor();

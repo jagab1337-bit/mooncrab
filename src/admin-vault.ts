@@ -45,7 +45,7 @@ export async function renderVault(container: HTMLElement, request: AdminFetch): 
       <label class="workspace-full">Title<input name="title" required maxlength="120" value="${escape(row?.title)}"></label>
       <label class="workspace-full">Note<textarea name="body" maxlength="12000" rows="6">${escape(row?.body)}</textarea></label>
       <label class="workspace-full">Links, one HTTPS URL per line<textarea name="links" rows="2">${escape(row?.links.map(link => link.url).join('\n'))}</textarea></label>
-      <div class="workspace-actions workspace-full"><button class="owner-primary" type="submit">Save Note</button><button type="button" data-close>Close</button>${row ? '<button type="button" data-delete>Delete Note</button>' : ''}</div>
+      <div class="workspace-actions workspace-full"><button class="owner-primary" type="submit">Save Note</button><button type="button" class="table-action-btn" data-close>Close</button>${row ? '<button type="button" class="table-action-btn table-action-delete" data-delete>Delete Note</button>' : ''}</div>
       </form><details><summary>Manage attached files</summary><div data-note-files></div></details>`;
     const form = editor.querySelector('form')!;
     void renderFiles(editor.querySelector('[data-note-files]')!, request, { fileIds, onChange: ids => { fileIds = ids; dirty = true; } });

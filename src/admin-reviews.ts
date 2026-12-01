@@ -178,8 +178,10 @@ export async function renderAdminReviews(container: HTMLElement, request: AdminF
     list.innerHTML = visible.length ? visible.map(review => {
       const group = records.filter(item => item.status !== 'Archived' && item.featured === review.featured);
       const position = group.findIndex(item => item.id === review.id);
-      const button = (action: string, caption: Parameters<typeof label>[0], disabled = false) =>
-        `<button type="button" data-action="${action}" ${disabled ? 'disabled' : ''}>${label(caption)}</button>`;
+      const button = (action: string, caption: Parameters<typeof label>[0], disabled = false) => {
+        const variant = action === 'archive' ? ' table-action-delete' : action === 'edit' ? ' table-action-edit' : '';
+        return `<button type="button" class="table-action-btn${variant}" data-action="${action}" ${disabled ? 'disabled' : ''}>${label(caption)}</button>`;
+      };
       return `<article class="workspace-entry review-admin-row" data-id="${review.id}">
         <div><h3 dir="auto">${escape(review.name || review.alt || review.text.trim().slice(0, 50))}</h3>
         <p class="owner-hint">${escape(review.sourceName ?? review.source)}${review.date ? ` · <time datetime="${escape(review.date)}">${escape(review.date)}</time>` : ''}${review.rating === null ? '' : ` · ${review.rating}/${review.scale}`}</p>

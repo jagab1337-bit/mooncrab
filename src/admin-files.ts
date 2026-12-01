@@ -29,9 +29,9 @@ export async function renderFiles(container: HTMLElement, request: AdminFetch, a
       <strong>${escape(file.name)}</strong><p class="owner-hint">${escape(file.folder || 'Unfiled')} · ${Math.ceil(file.bytes / 1024)} KiB</p>
       <div class="workspace-actions">
       ${attachment ? `<label><input type="checkbox" data-attach="${file.id}" ${selected.has(file.id) ? 'checked' : ''}> Attach</label>` : ''}
-      ${previewImages.has(file.mime) || file.mime === 'application/pdf' ? `<button type="button" data-file-action="preview" data-id="${file.id}">Preview</button>` : ''}
-      <button type="button" data-file-action="download" data-id="${file.id}">Download original</button>
-      ${attachment ? '' : `<button type="button" data-file-action="rename" data-id="${file.id}">Rename or move</button><button type="button" data-file-action="delete" data-id="${file.id}">Delete</button>`}
+      ${previewImages.has(file.mime) || file.mime === 'application/pdf' ? `<button type="button" class="table-action-btn" data-file-action="preview" data-id="${file.id}">Preview</button>` : ''}
+      <button type="button" class="table-action-btn" data-file-action="download" data-id="${file.id}">Download original</button>
+      ${attachment ? '' : `<button type="button" class="table-action-btn table-action-edit" data-file-action="rename" data-id="${file.id}">Rename or move</button><button type="button" class="table-action-btn table-action-delete" data-file-action="delete" data-id="${file.id}">Delete</button>`}
       </div></article>`).join('') : '<p>No matching files.</p>';
   }
   try { rows = (await request(endpoint)).files as FileRow[]; draw(); status.textContent = ''; }

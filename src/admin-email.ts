@@ -101,7 +101,7 @@ export async function renderEmailAutomations(container: HTMLElement, request: Ad
             <td role="cell">${escape(row.to || 'Not recorded')}</td>
             <td role="cell"><span class="email-state" data-state="${escape(row.state)}">${states[row.state] ?? escape(row.state)}</span>
               ${row.details ? `<small class="workspace-error-text">${escape(row.details)}</small>` : ''}
-              ${action ? `<button type="button" data-job="${escape(job.id)}" data-action="${action.toLowerCase()}">${action}</button>` : ''}</td>
+              ${action ? `<button type="button" class="table-action-btn" data-job="${escape(job.id)}" data-action="${action.toLowerCase()}">${action}</button>` : ''}</td>
             <td role="cell"><time datetime="${escape(row.at)}">${dateLabel(row.at)}</time></td></tr>`;
         }).join('')}</tbody></table>`
       : '<p class="email-activity-empty">No matching email activity.</p>';
