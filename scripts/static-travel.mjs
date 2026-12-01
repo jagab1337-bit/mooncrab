@@ -25,7 +25,7 @@ function pageMetadata(title, description, route) {
 await fs.writeFile('dist/booking.html', pageMetadata(bookingTitle, bookingDescription, '/booking'));
 await fs.writeFile('dist/houserules.html', pageMetadata(
   'House Rules & Care Guide | Moon Crab Siargao',
-  'House rules, 11:00 AM check-out policy, complimentary weekly housekeeping, and additional care fee guide for guests staying at Moon Crab Hostel Siargao.',
+  'House rules, 11:00 AM check-out policy, complimentary weekly housekeeping for long-term stays (minimum 2 weeks), and additional care fee guide for guests staying at Moon Crab Hostel Siargao.',
   '/houserules',
 ));
 

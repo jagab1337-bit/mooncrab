@@ -44,7 +44,7 @@ const EXTRA_CLEANING_FEES: FeeRow[] = [
   { item: 'Excessive Room / Bathroom Mess', detail: 'Heavy sand/mud buildup, scattered trash, unwashed dish piles, heavily soiled bathroom', fee: '₱500 – ₱1,000' },
   { item: 'Biohazard / Heavy Spill Cleanup', detail: 'Vomit, blood, or severe spills on floors, walls, or furniture', fee: '₱1,000 – ₱1,500' },
   { item: 'Indoor Smoking / Odor Removal', detail: 'Lingering smoke/vape odor or ash indoors', fee: '₱1,500 – ₱2,500' },
-  { item: 'Optional On-Demand Extra Housekeeping', detail: 'Extra cleaning or linen change outside the free weekly schedule', fee: '₱350 – ₱500 / session' },
+  { item: 'Optional On-Demand Extra Housekeeping', detail: 'Extra cleaning or linen change for shorter stays or outside the free weekly schedule (2+ week stays)', fee: '₱350 – ₱500 / session' },
 ];
 
 const LINEN_FEES: FeeRow[] = [
@@ -139,7 +139,7 @@ export function renderHouseRules(app: HTMLElement): void {
         <h2 id="care-fees-heading">Housekeeping &amp; Additional Care Fees <em>(Only If Necessary)</em></h2>
       </div>
       <div class="houserules-care-intro">
-        <p><strong>Complimentary housekeeping is provided every week</strong>, and normal wear and tear is always on us.</p>
+        <p><strong>Complimentary weekly housekeeping is provided for long-term stays only (minimum of 2 weeks stay)</strong>, and normal wear and tear is always on us.</p>
         <p>Additional charges apply <strong>only if necessary</strong> for extraordinary mess, permanent stains, or damaged/missing items. Photo proof will always be presented.</p>
       </div>
       <div class="care-accordions">

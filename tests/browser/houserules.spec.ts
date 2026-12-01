@@ -56,7 +56,7 @@ test('brand palette, animated tropical botanicals, strict /houserules booking-on
   await expect(page.locator('#rules')).toContainText('₱500 penalty');
   await expect(page.locator('#checkout')).toContainText('11:00 AM');
   await expect(page.locator('#checkout')).toContainText('₱200 per hour');
-  await expect(page.locator('#care-fees')).toContainText('Complimentary housekeeping is provided every week');
+  await expect(page.locator('#care-fees')).toContainText('Complimentary weekly housekeeping is provided for long-term stays only (minimum of 2 weeks stay)');
   await expect(page.locator('#care-fees')).toContainText('Extra Cleaning & Deodorizing');
   await expect(page.locator('#care-fees')).toContainText('Linens, Bedding & Soft Furnishings');
   await expect(page.locator('#care-fees')).toContainText('Missing or Broken Items');

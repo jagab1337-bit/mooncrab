@@ -491,7 +491,7 @@ const html = `<!doctype html>
     <section class="guide-callout" aria-label="Complete House Rules and Care Guide">
       <div class="guide-copy">
         <h2>Scan the QR code or visit online for our full House Rules &amp; Care Guide</h2>
-        <p><strong>Complimentary housekeeping is provided every week</strong>, and normal wear and tear is always on us. Scan the QR code or visit the link below for our complete house rules, care guide &amp; transparent fee schedule (applied only if necessary, with photo proof).</p>
+        <p><strong>Complimentary weekly housekeeping is provided for long-term stays only (minimum of 2 weeks stay)</strong>, and normal wear and tear is always on us. Scan the QR code or visit the link below for our full house rules, care guide &amp; transparent fee schedule (applied only if necessary, with photo proof).</p>
         <a class="guide-url" href="https://mooncrabsiargao.com/houserules">https://mooncrabsiargao.com/houserules</a>
       </div>
       <div class="qr-frame qr-frame-lg">
