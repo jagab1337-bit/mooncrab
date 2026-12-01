@@ -215,16 +215,17 @@
 
 @media (max-width: 650px) {
   .starfield span:nth-child(n+43) { display: none; }
-  .appearance-controls { gap: 5px; }
-  .theme-toggle { min-height: 34px; padding: 3px 8px 3px 5px; gap: 5px; }
-  .theme-toggle-track { width: 34px; height: 20px; padding: 0 3px; }
-  .theme-toggle-icon { width: 11px; height: 11px; }
-  .theme-toggle-thumb { width: 14px; height: 14px; top: 2px; left: 2px; }
-  .theme-toggle[aria-pressed="true"] .theme-toggle-thumb { transform: translateX(14px); }
-  .theme-toggle-label { font-size: 11.5px; }
-  .appearance-controls .language-trigger { min-height: 34px; padding: 0 8px; gap: 4px; }
+  .appearance-controls { gap: 5px; min-width: 0; }
+  .theme-toggle { min-height: 34px; padding: 3px 7px 3px 4px; gap: 4px; flex-shrink: 0; }
+  .theme-toggle-track { width: 32px; height: 19px; padding: 0 3px; }
+  .theme-toggle-icon { width: 10px; height: 10px; }
+  .theme-toggle-thumb { width: 13px; height: 13px; top: 2px; left: 2px; }
+  .theme-toggle[aria-pressed="true"] .theme-toggle-thumb { transform: translateX(13px); }
+  .theme-toggle-label { font-size: 11px; }
+  .appearance-controls .language-trigger { min-height: 34px; padding: 0 7px; gap: 4px; flex-shrink: 0; }
   .appearance-controls .language-trigger .chevron-icon { display: none; }
-  .appearance-controls .button { min-width: 0; gap: 5px; padding: 8px 11px; font-size: 12px; min-height: 34px; white-space: nowrap; }
+  .appearance-controls .button { min-width: 0; max-width: 138px; gap: 4px; padding: 7px 10px; font-size: 11.5px; min-height: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .appearance-controls .button > span { overflow: hidden; text-overflow: ellipsis; }
   .appearance-controls .button .arrow-icon { display: none; }
   .appearance-controls .appearance-menu { min-width: 196px; }
 }
