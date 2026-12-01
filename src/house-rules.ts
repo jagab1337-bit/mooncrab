@@ -6,6 +6,7 @@ interface HouseRule {
   num: string;
   title: string;
   body: string;
+  calloutLabel?: string;
   callout?: string;
 }
 
@@ -20,12 +21,19 @@ export const HOUSE_RULES: HouseRule[] = [
   { num: '02', title: 'Footwear outside', body: 'Please leave your slippers, shoes, and other footwear outside and place them neatly on the shoe rack.' },
   { num: '03', title: 'No smoking inside', body: 'Please do not smoke indoors.' },
   { num: '04', title: 'Keep it tidy', body: 'Please keep the place clean and tidy.' },
-  { num: '05', title: 'Bathroom cleanliness', body: 'Please maintain cleanliness throughout your stay, especially in the bathroom.' },
+  {
+    num: '05',
+    title: 'Bathroom cleanliness',
+    body: 'Please maintain cleanliness throughout your stay, especially in the bathroom.',
+    calloutLabel: 'PLEASE NOTE',
+    callout: 'Do not flush toilet paper, tissues, wipes, or any other items—please use the bin instead. A <strong>₱1,500 fee</strong> will be charged if the toilet gets clogged.',
+  },
   { num: '06', title: 'Save water', body: 'Every drop counts. Please use water mindfully.' },
   {
     num: '07',
     title: 'Switch off the AC',
     body: 'Please turn off the AC when you leave or when the room will be unoccupied for a while.',
+    calloutLabel: 'PLEASE NOTE',
     callout: 'Housekeepers will check each room. If the AC is left on while you are away, a <strong>₱500 penalty</strong> will be charged. Proof will be presented.',
   },
   { num: '08', title: 'Kitchen courtesy', body: 'Feel free to use the kitchen. Please clean up after yourself.' },
@@ -106,7 +114,7 @@ export function renderHouseRules(app: HTMLElement): void {
           <span class="houserule-num">${rule.num}</span>
           <h3>${rule.title}</h3>
           <p>${rule.body}</p>
-          ${rule.callout ? `<div class="houserule-callout" role="note">${rule.callout}</div>` : ''}
+          ${rule.callout ? `<div class="houserule-callout" role="note">${rule.calloutLabel ? `<span class="houserule-callout-label">${rule.calloutLabel}</span>` : ''}<p>${rule.callout}</p></div>` : ''}
         </li>`).join('')}
       </ol>
     </section>

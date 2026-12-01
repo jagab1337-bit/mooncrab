@@ -102,8 +102,7 @@
 }
 
 .houserule-card-highlight {
-  grid-column: span 2;
-  border-color: color-mix(in srgb, var(--ochre) 55%, var(--line));
+  border-color: color-mix(in srgb, var(--ochre) 58%, var(--line));
 }
 
 .houserule-num {
@@ -136,14 +135,36 @@
 }
 
 .houserule-callout {
-  margin-top: 6px;
-  padding: 13px 15px;
+  margin-top: auto;
+  padding: 12px 14px;
   border-radius: var(--radius-btn);
-  border-left: 3px solid var(--ochre);
+  border-left: 3px solid var(--ochre-ink, #9a7920);
   background: var(--surface-warm);
   color: var(--cocoa);
   font-size: 13.5px;
   line-height: 1.55;
+}
+
+.houserule-callout-label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7d6728;
+  margin-bottom: 5px;
+}
+
+[data-theme=dark] .houserule-callout-label {
+  color: var(--ochre);
+}
+
+.houserule-callout p {
+  color: var(--cocoa);
+  font-size: 13.5px;
+  line-height: 1.55;
+  margin: 0;
 }
 
 .houserule-callout strong {
@@ -436,17 +457,11 @@
   .houserules-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .houserule-card-highlight {
-    grid-column: span 2;
-  }
 }
 
 @media (max-width: 680px) {
   .houserules-grid {
     grid-template-columns: 1fr;
-  }
-  .houserule-card-highlight {
-    grid-column: span 1;
   }
   .houserules-checkout {
     grid-template-columns: 1fr;
