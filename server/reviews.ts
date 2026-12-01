@@ -5,10 +5,12 @@ import { decrypt } from './private-files.ts';
 import { shortText, uuidPattern } from './workspace-records.ts';
 import { REVIEW_SOURCES, REVIEW_STATUSES, MAX_REVIEW_IMAGE_BYTES, type PublicReview, type ReviewRecord, type ReviewSource, type ReviewStatus } from '../shared/reviews.ts';
 
-const INDEX = 'mooncrab:reviews:v1';
+export const REVIEWS_INDEX = 'mooncrab:reviews:v1';
+const INDEX = REVIEWS_INDEX;
 const ASSET = 'mooncrab:reviews:image:';
 const MAX_BYTES = 48 * 1024 * 1024;
-const MAX_RECORDS = 100;
+export const MAX_REVIEW_RECORDS = 100;
+const MAX_RECORDS = MAX_REVIEW_RECORDS;
 
 export const SAVE_REVIEWS = `
 if (redis.call('GET', KEYS[1]) or '') ~= ARGV[1] then return 0 end
@@ -40,7 +42,7 @@ end
 return nil
 `;
 
-const initialReview: ReviewRecord = {
+export const initialReview: ReviewRecord = {
   id: '41989ed6-1f4a-4e18-a246-8235ca4d477a',
   revision: '1ad55747-b2d4-430b-aef0-f634e00d793f',
   name: 'Nikki', source: 'Airbnb', rating: 5, scale: 5, date: '', featured: false, status: 'Published', approved: true,
@@ -53,7 +55,7 @@ const initialReview: ReviewRecord = {
 const idValid = (value: unknown): value is string => typeof value === 'string' && uuidPattern.test(value);
 const statuses = new Set<string>(REVIEW_STATUSES);
 const sources = new Set<string>(REVIEW_SOURCES);
-const byFeatured = (a: ReviewRecord, b: ReviewRecord) => Number(b.featured) - Number(a.featured);
+export const byFeatured = (a: ReviewRecord, b: ReviewRecord) => Number(b.featured) - Number(a.featured);
 const privateText = /[\w.%+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\s().-]*){8,15}|(?:booking|reservation)\s+(?:reference|confirmation|code|id)\s*[:#]\s*\w+/i;
 
 function sourceUrl(value: string, source: ReviewSource) {
@@ -65,6 +67,8 @@ function sourceUrl(value: string, source: ReviewSource) {
     const host = url.hostname.toLowerCase().replace(/^www\./, '');
     if (source === 'Airbnb' && !['airbnb.com','airbnb.co.uk','airbnb.com.ph','airbnb.ca','airbnb.com.au','airbnb.fr','airbnb.de','airbnb.it','airbnb.es'].includes(host)) return null;
     if (source === 'Booking.com' && !['booking.com','secure.booking.com'].includes(host)) return null;
+    if (source === 'Agoda' && !['agoda.com','m.agoda.com'].includes(host)) return null;
+    if (source === 'Facebook' && !['facebook.com','m.facebook.com','web.facebook.com','fb.com'].includes(host)) return null;
     if (source === 'Google' && !['google.com','maps.google.com','maps.app.goo.gl','g.page','share.google'].includes(host)) return null;
     if (source === 'WhatsApp') return null;
     return url.href;
@@ -187,7 +191,7 @@ export function createReviewHandler(admin: boolean, options: HandlerOptions = {}
         if (status === 'Published' && privateText.test([draft.name, draft.text, draft.alt, draft.sourceName].join(' ').replace(/\b\d{4}[-/]\d{2}[-/]\d{2}\b/g, ''))) {
           fail(400, 'Remove phone numbers, email addresses and booking references from the public fields.'); return;
         }
-        const record: ReviewRecord = { ...draft, id: body.id, revision: randomUUID(), status, approved, photo, ...(originals.length ? { originals } : {}) };
+        const record: ReviewRecord = { ...draft, id: body.id, revision: randomUUID(), status, approved, photo, ...(previous?.externalId ? { externalId: previous.externalId } : {}), ...(originals.length ? { originals } : {}) };
         if (previous) reviews[index] = record;
         else reviews.push(record);
       } else if (body.action === 'status' && typeof body.status === 'string' && statuses.has(body.status) && body.status !== 'Published') {

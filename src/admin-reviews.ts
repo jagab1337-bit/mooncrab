@@ -1,4 +1,7 @@
-import { REVIEW_SOURCES, REVIEW_STATUSES, type PublicReview, type ReviewRecord, type ReviewSource, type ReviewStatus } from '../shared/reviews.ts';
+import {
+  DEFAULT_REVIEW_SYNC_SOURCES, REVIEW_SOURCES, REVIEW_STATUSES, SYNC_PLATFORMS,
+  type PublicReview, type ReviewRecord, type ReviewSource, type ReviewStatus, type ReviewSyncSummary,
+} from '../shared/reviews.ts';
 import { escape, protectDraft, showError, workspaceUrl, type AdminFetch } from './admin-workspace.ts';
 import { reviewCard } from './guest-reviews.ts';
 import { reviewLabel, reviewLabelMarkup as label, translateReviewLabels } from './review-labels.ts';
@@ -6,11 +9,54 @@ import { mountReviewUpload } from './review-upload.ts';
 import { startPhotoViewer } from './lightbox.ts';
 
 const endpoint = workspaceUrl('reviews');
+const syncEndpoint = '/api/reviews/sync';
 const options = (values: readonly string[]) => values.map(value => `<option>${value}</option>`).join('');
 const statuses = () => REVIEW_STATUSES.map(value => `<option value="${value}" data-review-label="${value}">${reviewLabel(value)}</option>`).join('');
 
+function formatSyncTimestamp(iso: string | null): string {
+  if (!iso) return 'Never synced yet';
+  try {
+    return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+function syncBadgeLabel(state: string): string {
+  if (state === 'ok') return 'Synced';
+  if (state === 'blocked') return 'Blocked / Needs key';
+  if (state === 'error') return 'Error';
+  return 'Ready';
+}
+
 export async function renderAdminReviews(container: HTMLElement, request: AdminFetch) {
   container.innerHTML = `<div class="workspace-heading"><h2>${label('admin')}</h2><a href="/#reviews" target="_blank" rel="noopener noreferrer">View homepage reviews ↗</a></div>
+    <section class="workspace-entry review-sync-panel" data-review-sync aria-labelledby="review-sync-heading">
+      <div class="review-sync-header">
+        <div>
+          <h3 id="review-sync-heading">Automated Review Sync</h3>
+          <p class="owner-hint">Checks daily for new reviews on Airbnb, Booking.com, Agoda, and Facebook. Last synced: <strong data-last-synced>Checking…</strong></p>
+        </div>
+        <button type="button" class="owner-primary review-sync-button" data-sync-reviews>
+          <span class="review-sync-spinner" aria-hidden="true" hidden></span>
+          <span data-sync-label>Refresh Reviews Now</span>
+        </button>
+      </div>
+      <p class="workspace-status" data-sync-status role="status" aria-live="polite"></p>
+      <div class="review-sync-grid" data-sync-platforms></div>
+      <details class="review-sync-sources">
+        <summary>Edit listing URLs (Airbnb, Booking.com, Agoda, Facebook)</summary>
+        <form class="workspace-form review-sync-config-form" data-sync-config-form>
+          <label class="workspace-full">Airbnb listing URL<input type="url" name="airbnb" maxlength="500" placeholder="https://www.airbnb.com/rooms/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.airbnb)}"></label>
+          <label class="workspace-full">Booking.com listing URL<input type="url" name="booking" maxlength="500" placeholder="https://www.booking.com/hotel/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.booking)}"></label>
+          <label class="workspace-full">Agoda listing URL<input type="url" name="agoda" maxlength="500" placeholder="https://www.agoda.com/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.agoda)}"></label>
+          <label class="workspace-full">Facebook page / reviews URL<input type="url" name="facebook" maxlength="500" placeholder="https://www.facebook.com/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.facebook)}"></label>
+          <div class="workspace-actions workspace-full">
+            <button type="submit" data-save-sources>Save listing URLs</button>
+          </div>
+        </form>
+      </details>
+    </section>
     <div class="workspace-actions"><button type="button" class="owner-primary" data-add disabled>${label('add')}</button></div>
     <p class="workspace-status" data-list-status role="status">${label('loading')}</p>
     <div data-editor></div>
@@ -24,6 +70,13 @@ export async function renderAdminReviews(container: HTMLElement, request: AdminF
   const status = container.querySelector<HTMLElement>('[data-list-status]')!;
   const editor = container.querySelector<HTMLElement>('[data-editor]')!;
   const add = container.querySelector<HTMLButtonElement>('[data-add]')!;
+  const syncButton = container.querySelector<HTMLButtonElement>('[data-sync-reviews]')!;
+  const syncSpinner = container.querySelector<HTMLElement>('.review-sync-spinner')!;
+  const syncLabel = container.querySelector<HTMLElement>('[data-sync-label]')!;
+  const syncStatus = container.querySelector<HTMLElement>('[data-sync-status]')!;
+  const lastSynced = container.querySelector<HTMLElement>('[data-last-synced]')!;
+  const syncPlatforms = container.querySelector<HTMLElement>('[data-sync-platforms]')!;
+  const syncConfigForm = container.querySelector<HTMLFormElement>('[data-sync-config-form]')!;
   const search = container.querySelector<HTMLInputElement>('input[type=search]')!;
   const filter = container.querySelector<HTMLSelectElement>('select[name=status]')!;
   const sourceFilter = container.querySelector<HTMLSelectElement>('select[name=source]')!;
@@ -31,6 +84,7 @@ export async function renderAdminReviews(container: HTMLElement, request: AdminF
   let uploads = false;
   let dirty = false;
   let busy = false;
+  let syncing = false;
   let opened: HTMLButtonElement | undefined;
   const languageChanged = () => translateReviewLabels(container);
   // The workspace can replace this route without reloading the outer document.
@@ -43,11 +97,79 @@ export async function renderAdminReviews(container: HTMLElement, request: AdminF
   protectDraft(container, () => dirty || busy);
 
   function setBusy(value: boolean) { busy = value; add.disabled = value; }
+  function renderSyncSummary(summary: ReviewSyncSummary) {
+    lastSynced.textContent = formatSyncTimestamp(summary.lastSyncedAt);
+    for (const platform of SYNC_PLATFORMS) {
+      const input = syncConfigForm.elements.namedItem(platform) as HTMLInputElement | null;
+      if (input && typeof summary.sources?.[platform] === 'string') input.value = summary.sources[platform];
+    }
+    syncPlatforms.innerHTML = summary.platforms.map(item => `
+      <article class="review-sync-card" data-platform="${escape(item.platform)}">
+        <div class="review-sync-card-head">
+          <strong>${escape(item.label)}</strong>
+          <span class="email-state" data-state="${item.status === 'ok' ? 'enabled' : item.status === 'error' || item.status === 'blocked' ? 'failed' : 'pending'}">${escape(syncBadgeLabel(item.status))}</span>
+        </div>
+        <p class="review-sync-card-msg">${escape(item.message)}</p>
+        <p class="review-sync-card-meta">${item.importedCount > 0 ? `+${item.importedCount} imported` : `${item.fetchedCount} checked`}${item.adapter && item.adapter !== 'pending' ? ` · ${escape(item.adapter)}` : ''}</p>
+      </article>`).join('');
+  }
   function update(data: Record<string, unknown>) {
     records = data.reviews as ReviewRecord[];
-    uploads = data.imageUploads === true;
+    if (typeof data.imageUploads === 'boolean') uploads = data.imageUploads;
     drawList();
   }
+  syncButton.onclick = async () => {
+    if (syncing) return;
+    syncing = true;
+    syncButton.disabled = true;
+    syncSpinner.hidden = false;
+    syncLabel.textContent = 'Syncing reviews…';
+    syncStatus.textContent = 'Checking Airbnb, Booking.com, Agoda, and Facebook for new guest reviews…';
+    try {
+      const data = await request(syncEndpoint, 'POST', { action: 'sync' });
+      const sync = data.sync as ReviewSyncSummary | undefined;
+      if (sync) renderSyncSummary(sync);
+      if (Array.isArray(data.reviews)) update(data);
+      const imported = sync?.totalImported ?? 0;
+      const issues = sync?.platforms.filter(p => p.status === 'blocked' || p.status === 'error').length ?? 0;
+      if (sync?.busy) {
+        syncStatus.textContent = 'Another review sync is already running. Try again in a moment.';
+      } else if (imported > 0) {
+        syncStatus.textContent = `Imported ${imported} new guest review${imported === 1 ? '' : 's'}${issues ? ` (${issues} platform${issues === 1 ? '' : 's'} need attention below)` : ''}.`;
+      } else if (issues > 0) {
+        syncStatus.textContent = `Sync completed with ${issues} platform${issues === 1 ? '' : 's'} blocked or unavailable. See details below.`;
+      } else {
+        syncStatus.textContent = 'Sync complete. All platforms are up to date — no new reviews found.';
+      }
+    } catch (error) {
+      showError(syncStatus, error);
+    } finally {
+      syncing = false;
+      syncButton.disabled = false;
+      syncSpinner.hidden = true;
+      syncLabel.textContent = 'Refresh Reviews Now';
+    }
+  };
+  syncConfigForm.onsubmit = async event => {
+    event.preventDefault();
+    if (syncing) return;
+    const submitBtn = syncConfigForm.querySelector<HTMLButtonElement>('[data-save-sources]')!;
+    submitBtn.disabled = true;
+    syncStatus.textContent = 'Saving listing URLs…';
+    const sources: Record<string, string> = {};
+    for (const platform of SYNC_PLATFORMS) {
+      sources[platform] = ((syncConfigForm.elements.namedItem(platform) as HTMLInputElement | null)?.value ?? '').trim();
+    }
+    try {
+      const data = await request(syncEndpoint, 'POST', { action: 'config', sources });
+      if (data.sync) renderSyncSummary(data.sync as ReviewSyncSummary);
+      syncStatus.textContent = 'Listing URLs saved.';
+    } catch (error) {
+      showError(syncStatus, error);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  };
   function drawList() {
     const query = search.value.trim().toLocaleLowerCase();
     const visible = records.filter(review => (!filter.value || review.status === filter.value)
@@ -214,6 +336,18 @@ export async function renderAdminReviews(container: HTMLElement, request: AdminF
     } catch (error) { showError(status, error); }
     finally { button.disabled = false; setBusy(false); }
   };
+  const loadSync = async () => {
+    try {
+      const response = await fetch(syncEndpoint, { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) { lastSynced.textContent = 'Never synced yet'; return; }
+      const data = await response.json() as Record<string, unknown>;
+      if (data.sync) renderSyncSummary(data.sync as ReviewSyncSummary);
+      else lastSynced.textContent = 'Never synced yet';
+    } catch {
+      lastSynced.textContent = 'Never synced yet';
+    }
+  };
+  void loadSync();
   try { update(await request(endpoint)); status.textContent = ''; add.disabled = false; }
   catch (error) { showError(status, error); }
 }

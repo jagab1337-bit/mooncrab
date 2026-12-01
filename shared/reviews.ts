@@ -1,9 +1,11 @@
-export const REVIEW_SOURCES = ['Airbnb', 'Booking.com', 'Google', 'WhatsApp', 'Direct', 'Other'] as const;
+export const REVIEW_SOURCES = ['Airbnb', 'Booking.com', 'Agoda', 'Facebook', 'Google', 'WhatsApp', 'Direct', 'Other'] as const;
 export const REVIEW_STATUSES = ['Draft', 'Published', 'Hidden', 'Archived'] as const;
+export const SYNC_PLATFORMS = ['airbnb', 'booking', 'agoda', 'facebook'] as const;
 export const MAX_REVIEW_IMAGE_BYTES = 2 * 1024 * 1024;
 
 export type ReviewSource = typeof REVIEW_SOURCES[number];
 export type ReviewStatus = typeof REVIEW_STATUSES[number];
+export type SyncPlatform = typeof SYNC_PLATFORMS[number];
 export type Redaction = { x: number; y: number; width: number; height: number };
 export type ReviewOriginal = { id: string; bytes: number; mime: string };
 export type ReviewPhoto = { id: string; width: number; height: number };
@@ -28,8 +30,47 @@ export type ReviewRecord = PublicReview & {
   notes: string;
   approved: boolean;
   revision: string;
+  externalId?: string;
   photo?: ReviewPhoto & { bytes: number; mime: string; originalBytes: number; redactions: Redaction[] };
   originals?: ReviewOriginal[];
+};
+
+export type ReviewSyncSources = Record<SyncPlatform, string>;
+
+export type ReviewSyncPlatformStatus = {
+  platform: SyncPlatform;
+  source: ReviewSource;
+  label: string;
+  url: string;
+  status: 'ok' | 'blocked' | 'unconfigured' | 'error';
+  adapter: string;
+  lastAttempt: string | null;
+  lastSuccess: string | null;
+  fetchedCount: number;
+  importedCount: number;
+  message: string;
+};
+
+export type ReviewSyncSummary = {
+  lastSyncedAt: string | null;
+  busy: boolean;
+  totalImported: number;
+  sources: ReviewSyncSources;
+  platforms: ReviewSyncPlatformStatus[];
+  configuredAdapters: {
+    apify: boolean;
+    facebookGraph: boolean;
+    scrapingBee: boolean;
+    scraperApi: boolean;
+    customFeed: boolean;
+  };
+};
+
+export const DEFAULT_REVIEW_SYNC_SOURCES: ReviewSyncSources = {
+  airbnb: 'https://www.airbnb.com/rooms/1817049407925156122',
+  booking: 'https://www.booking.com/hotel/ph/moon-crab-homestay.en-gb.html',
+  agoda: 'https://www.agoda.com/moon-crab-homestay/hotel/siargao-island-ph.html',
+  facebook: 'https://www.facebook.com/share/1CsWCrqdR8/?mibextid=wwXIfr',
 };
 
 export function reviewImageUrl(review: PublicReview, kind: 'thumb' | 'full'): string {

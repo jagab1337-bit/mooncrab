@@ -192,7 +192,18 @@ export function mountGuestReviews(): void {
     track.scrollBy({ left: Number(button.dataset.reviewStep) * distance, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   });
 
-  document.addEventListener('mooncrab-language-change', updateLabels);
+  const refreshDates = () => {
+    results.querySelectorAll<HTMLTimeElement>('time[datetime]').forEach(el => {
+      const iso = el.getAttribute('datetime');
+      if (!iso) return;
+      try {
+        el.textContent = new Intl.DateTimeFormat(currentLanguage(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(iso + 'T00:00:00Z'));
+      } catch { /* keep existing */ }
+    });
+  };
+
+  document.addEventListener('mooncrab-language-change', () => { updateLabels(); refreshDates(); requestAnimationFrame(syncControls); });
+  document.addEventListener('mooncrab-translation-applied', () => { requestAnimationFrame(syncControls); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
   window.addEventListener('focus', () => void refresh());
   window.setInterval(() => void refresh(), 60_000);

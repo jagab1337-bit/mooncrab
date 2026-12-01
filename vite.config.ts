@@ -7,6 +7,8 @@ import { createCalendarSyncHandler } from './server/external-calendars.ts';
 import { createWorkspaceHandler } from './server/workspace.ts';
 import { createConfigRoute } from './server/config-route.ts';
 import { createEmailOutboxHandler } from './server/email-outbox.ts';
+import { createReviewSyncHandler } from './server/review-sync.ts';
+import { createTranslateHandler } from './server/translate.ts';
 
 // Run the same handlers locally that Vercel serves in production.
 export default defineConfig(({ mode }) => {
@@ -23,6 +25,8 @@ export default defineConfig(({ mode }) => {
     ['/api/admin/calendar-sync', createCalendarSyncHandler({ env })],
     ['/api/admin/workspace', createWorkspaceHandler({ env })],
     ['/api/admin/email-outbox', createEmailOutboxHandler({ env })],
+    ['/api/reviews/sync', createReviewSyncHandler({ env })],
+    ['/api/translate', createTranslateHandler({ env })],
   ]);
   return {
     plugins: [{ name: 'mooncrab-local-api', configureServer(server) {
@@ -33,10 +37,11 @@ export default defineConfig(({ mode }) => {
         if (!handler) return next();
         let size = 0;
         let body = '';
+        const maxBytes = url.pathname === '/api/admin/workspace' ? 3 * 1024 * 1024 : url.pathname === '/api/translate' ? 65536 : 16384;
         try {
           for await (const chunk of request) {
             size += chunk.length;
-            if (size > (url.pathname === '/api/admin/workspace' ? 3 * 1024 * 1024 : 16384)) {
+            if (size > maxBytes) {
               response.writeHead(413, { 'Content-Type': 'application/json' });
               response.end(JSON.stringify({ error: 'Request too large' })); return;
             }

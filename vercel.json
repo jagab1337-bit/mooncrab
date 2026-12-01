@@ -20,6 +20,14 @@
   ],
   "rewrites": [
     {
+      "source": "/api/reviews/sync",
+      "destination": "/api/admin/workspace?section=reviews-sync"
+    },
+    {
+      "source": "/api/translate",
+      "destination": "/api/config?translate=1"
+    },
+    {
       "source": "/booking",
       "destination": "/booking.html"
     },
@@ -68,6 +76,7 @@
   ],
   "crons": [
     { "path": "/api/admin/calendar-sync?action=sync", "schedule": "0 19 * * *" },
-    { "path": "/api/admin/email-outbox?drain=1", "schedule": "15 19 * * *" }
+    { "path": "/api/admin/email-outbox?drain=1", "schedule": "15 19 * * *" },
+    { "path": "/api/reviews/sync", "schedule": "30 19 * * *" }
   ]
 }

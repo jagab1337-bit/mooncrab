@@ -9,6 +9,21 @@ export function reviewStorage() {
   const values = new Map<string, string>();
   const command: RedisCommand = async args => {
     if (args[0] === 'GET') return values.get(String(args[1])) ?? null;
+    if (args[0] === 'MGET') return args.slice(1).map(k => values.get(String(k)) ?? null);
+    if (args[0] === 'SET') {
+      const key = String(args[1]);
+      const val = String(args[2]);
+      const hasNx = args.slice(3).some(a => String(a).toUpperCase() === 'NX');
+      if (hasNx && values.has(key)) return null;
+      values.set(key, val);
+      return 'OK';
+    }
+    if (args[0] === 'EVAL' && String(args[1]).includes("redis.call('DEL', KEYS[1])")) {
+      const key = String(args[3]);
+      const token = String(args[4]);
+      if (values.get(key) === token) { values.delete(key); return 1; }
+      return 0;
+    }
     if (args[0] === 'EVAL' && args[1] === SAVE_REVIEWS) {
       const [index, original, full, thumb, oldOriginal, oldFull, oldThumb, before, after, origData, fullData, thumbData, replace] = args.slice(3).map(String);
       if ((values.get(index) ?? '') !== before) return 0;

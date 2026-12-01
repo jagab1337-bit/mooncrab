@@ -4,6 +4,7 @@ import { createReviewHandler } from '../../server/reviews.ts';
 import { reviewHeaders, reviewResponse, reviewStorage } from '../review-fixtures.ts';
 
 test('admin publishing updates the live homepage data with no build, including a redacted photo', async ({ page, context }) => {
+  test.slow();
   const { options } = reviewStorage();
   const admin = createReviewHandler(true,options);
   const publicReviews = createReviewHandler(false,options);

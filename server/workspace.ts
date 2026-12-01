@@ -5,6 +5,7 @@ import { createNotesHandler } from './notes.ts';
 import { createLoginVaultHandler } from './login-vault.ts';
 import { createCouponsHandler } from './coupons.ts';
 import { createReviewHandler } from './reviews.ts';
+import { createReviewSyncHandler } from './review-sync.ts';
 import { createAnalyticsDashboardHandler } from './analytics.ts';
 import type { ApiRequest, ApiResponse, HandlerOptions } from './availability.ts';
 
@@ -18,6 +19,7 @@ export function createWorkspaceHandler(options: HandlerOptions = {}) {
     ['coupons', createCouponsHandler(options)],
     ['analytics', createAnalyticsDashboardHandler(options)],
     ['reviews', createReviewHandler(true, options)],
+    ['reviews-sync', createReviewSyncHandler(options)],
   ]);
   return async (req: ApiRequest, res: ApiResponse) => {
     const section = req.query?.section;
