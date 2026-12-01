@@ -141,7 +141,11 @@ export async function renderAdminReviews(container: HTMLElement, request: AdminF
       // Match server URL checks at the preview boundary so draft links cannot execute code.
       if (!/^https:\/\//i.test(review.url)) review.url = '';
       try {
-        preview.innerHTML = reviewCard(review, upload.images());
+        const attached = upload.images();
+        const screenshotPreview = attached?.thumb
+          ? `<figure class="review-admin-screenshot"><img src="${escape(attached.thumb)}" alt="${escape(review.alt)}"><figcaption>Attached screenshot (opens in lightbox from “View original screenshot ↗”)</figcaption></figure>`
+          : '';
+        preview.innerHTML = `${reviewCard(review, attached)}${screenshotPreview}`;
         preview.hidden = false;
         startPhotoViewer();
       } catch { feedback.textContent = 'Check the review date before previewing.'; }

@@ -58,10 +58,16 @@ export function startPhotoViewer(): void {
   let current = 0;
   let opener: HTMLAnchorElement | null = null;
 
+  const prevBtn = dialog.querySelector<HTMLButtonElement>('.photo-viewer-previous')!;
+  const nextBtn = dialog.querySelector<HTMLButtonElement>('.photo-viewer-next')!;
+
   function show(index: number): void {
     current = (index + photos.length) % photos.length;
     const photo = photos[current];
-    count.textContent = `${current + 1} / ${photos.length}`;
+    const single = photos.length <= 1;
+    prevBtn.hidden = single;
+    nextBtn.hidden = single;
+    count.textContent = single ? 'Original image' : `${current + 1} / ${photos.length}`;
     caption.textContent = photo.caption;
     original.href = photo.source;
     status.textContent = 'Loading full photo…';

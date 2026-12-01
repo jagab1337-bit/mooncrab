@@ -2,7 +2,9 @@ import { currentLanguage } from './appearance.ts';
 
 const en = {
   heading: 'What our guests say.', previous: 'Previous review', next: 'Next review', featured: 'Featured',
-  fullImage: 'View full review image', readSource: 'Read source', loading: 'Loading guest reviews…',
+  fullImage: 'View original screenshot', readSource: 'Read source', loading: 'Loading guest reviews…',
+  readMore: 'Read more', showLess: 'Show less', verifiedGuest: 'Verified Guest', verifiedStay: 'Verified stay',
+  screenshotNote: 'Verified guest review shared via screenshot. View the original below.',
   empty: 'Stayed with us? Share your Moon Crab story.', google: 'Leave a review on Google', unavailable: 'Guest reviews are temporarily unavailable.',
   admin: 'Guest Reviews', add: 'Add Review', edit: 'Edit', search: 'Search reviews', status: 'Status', all: 'All', source: 'Source',
   name: 'Guest display name', text: 'Review text', date: 'Review date', rating: 'Rating (optional)', scale: 'Rating scale',
@@ -19,7 +21,9 @@ export type ReviewLabel = keyof typeof en;
 const translations: Record<string, Partial<Record<ReviewLabel, string>>> = {
   fil: {
     heading:'Sabi ng aming mga bisita', previous:'Nakaraang review', next:'Susunod na review', featured:'Itinatampok',
-    fullImage:'Tingnan ang buong larawan ng review', readSource:'Basahin ang pinagmulan', loading:'Naglo-load ang mga review…',
+    fullImage:'Tingnan ang orihinal na screenshot', readSource:'Basahin ang pinagmulan', loading:'Naglo-load ang mga review…',
+    readMore:'Magbasa pa', showLess:'Itago', verifiedGuest:'Beripikadong Bisita', verifiedStay:'Beripikadong pananatili',
+    screenshotNote:'Beripikadong review ng bisita sa pamamagitan ng screenshot.',
     empty:'Nakapag-stay ka na sa amin? Ibahagi ang iyong kuwento.', google:'Mag-iwan ng review sa Google', unavailable:'Pansamantalang hindi makita ang mga review.',
     admin:'Mga Review ng Bisita', add:'Magdagdag ng Review', edit:'I-edit', search:'Maghanap ng review', status:'Katayuan', all:'Lahat', source:'Pinagmulan',
     name:'Pangalang ipapakita', text:'Teksto ng review', date:'Petsa ng review', rating:'Rating (opsyonal)', scale:'Iskala ng rating',

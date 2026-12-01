@@ -67,11 +67,15 @@ test('admin publishing updates the live homepage data with no build, including a
   const published = reviews.locator('.review-card').first();
   await expect(published.getByText('A quiet, lovely stay.',{exact:false})).toBeVisible();
   await expect(published.getByText('Internal review note.')).toHaveCount(0);
+  await expect(published.locator('img')).toHaveCount(0);
+  const quoteSize = await published.locator('.review-quote').evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  expect(quoteSize).toBeGreaterThanOrEqual(15);
+  expect(quoteSize).toBeLessThanOrEqual(16);
   await expect(reviews.getByRole('button',{name:'Next review'})).toBeVisible();
   await reviews.getByRole('button',{name:'Next review'}).click();
   await expect(reviews.getByRole('button',{name:'Previous review'})).toBeEnabled();
   await reviews.getByRole('button',{name:'Previous review'}).click();
-  const image = published.getByRole('link',{name:/View full review image/});
+  const image = published.getByRole('link',{name:/View original screenshot/});
   await image.click();
   await expect(home.getByRole('dialog')).toBeVisible();
   await expect(home.locator('.photo-viewer-image')).toHaveJSProperty('naturalWidth',1000);
@@ -95,4 +99,95 @@ test('admin publishing updates the live homepage data with no build, including a
   await expect(row.getByText('Archived',{exact:true})).toBeVisible();
   await row.getByRole('button',{name:'Restore to draft'}).click();
   await expect(row.getByText('Draft',{exact:true})).toBeVisible();
+});
+
+test('three-column testimonials enforce identical card anatomy, equal height, line clamping, and no embedded screenshots', async ({ page }) => {
+  const sampleImage = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#f4f0e8' } }).webp().toBuffer();
+  const mockReviews = [
+    {
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Bea',
+      source: 'Airbnb',
+      date: '2026-11-28',
+      rating: 5,
+      scale: 5,
+      featured: true,
+      url: 'https://www.airbnb.com/rooms/1817049407925156122',
+      text: 'Had a nice and comfortable stay! The place was spacious enough for us, clean, and well-maintained. The room was tidy, also had all the essentials we needed, including a kitchen, ref, and other appliances. Hosts were very responsive and friendly too!! Would definitely come back and recommend this place to anyone looking for a comfortable stay.',
+      photo: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', width: 800, height: 600 },
+      alt: 'Airbnb 5-star review screenshot from Bea',
+      cropX: 50,
+      cropY: 50,
+    },
+    {
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Nikki',
+      source: 'Airbnb',
+      date: '',
+      rating: 5,
+      scale: 5,
+      featured: false,
+      url: 'https://www.airbnb.com/rooms/1817049407925156122',
+      text: 'Had a wonderful stay! The place was clean and comfortable. Kile was incredibly accommodating and communication was excellent from booking until check-out. Everything was smooth and hassle-free.\n\nYou can tell the host put thought and effort into making guests feel welcome. Definitely a great place to stay and I’m happy to be among the first guests to experience it. Looking forward to seeing this Airbnb grow! Highly recommended and thank you Kile I can’t wait to be back 🤍',
+      alt: '',
+      cropX: 50,
+      cropY: 50,
+    },
+    {
+      id: '33333333-3333-4333-8333-333333333333',
+      name: 'Micah',
+      source: 'Airbnb',
+      date: '2026-11-29',
+      rating: 5,
+      scale: 5,
+      featured: false,
+      url: '',
+      text: '',
+      photo: { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', width: 800, height: 600 },
+      alt: 'We had a wonderful 2-night stay in Siargao! The accommodation was clean, cozy, and comfortable.',
+      cropX: 50,
+      cropY: 50,
+    },
+  ];
+  await page.route('**/api/config?reviews=1', route => route.fulfill({ json: { reviews: mockReviews } }));
+  await page.route('**/api/config?reviewImage=*', route => route.fulfill({ status: 200, contentType: 'image/webp', body: sampleImage }));
+
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/');
+  const cards = page.locator('#reviews .review-card');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.locator('img')).toHaveCount(0);
+
+  // Every card has header, body, footer and equal height with aligned bottoms.
+  const metrics = await cards.evaluateAll(elements => elements.map(card => {
+    const rect = card.getBoundingClientRect();
+    const footer = card.querySelector('.review-footer')!.getBoundingClientRect();
+    const quoteStyle = getComputedStyle(card.querySelector('.review-quote')!);
+    return {
+      height: Math.round(rect.height),
+      bottom: Math.round(rect.bottom),
+      footerBottom: Math.round(footer.bottom),
+      fontSize: parseFloat(quoteStyle.fontSize),
+    };
+  }));
+  expect(metrics[0].height).toBeCloseTo(metrics[1].height, -1);
+  expect(metrics[1].height).toBeCloseTo(metrics[2].height, -1);
+  expect(Math.abs(metrics[0].footerBottom - metrics[2].footerBottom)).toBeLessThanOrEqual(2);
+  for (const m of metrics) {
+    expect(m.fontSize).toBeGreaterThanOrEqual(15);
+    expect(m.fontSize).toBeLessThanOrEqual(16);
+  }
+
+  // Long review (Nikki) shows Read more and expands cleanly.
+  const readMore = cards.nth(1).getByRole('button', { name: 'Read more' });
+  await expect(readMore).toBeVisible();
+  await readMore.click();
+  await expect(cards.nth(1).getByRole('button', { name: 'Show less' })).toBeVisible();
+
+  // Clicking "View original screenshot ↗" opens the full screenshot in the lightbox modal.
+  await cards.nth(0).getByRole('link', { name: /View original screenshot/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.locator('.photo-viewer-image')).toHaveJSProperty('naturalWidth', 800);
+  await page.getByRole('button', { name: 'Close photo viewer' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
 });
