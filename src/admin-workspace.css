@@ -75,16 +75,16 @@
   overflow-wrap: normal;
   word-break: normal;
   flex-shrink: 0;
-  background: #faf8f5;
-  color: #24221f;
-  border: 1px solid #d8d0c3;
+  background: #fcf8f2;
+  color: #472f29;
+  border: 1px solid #d4c7b7;
   transition: background .15s, border-color .15s, color .15s;
 }
 .workspace-table .table-action-btn:hover:not(:disabled),
 .workspace-actions .table-action-btn:hover:not(:disabled) {
-  background: #efebe2;
-  border-color: #c2b8a8;
-  color: #24221f;
+  background: #efe4d6;
+  border-color: #b7b09e;
+  color: #472f29;
 }
 .workspace-table .table-action-delete,
 .workspace-actions .table-action-delete {

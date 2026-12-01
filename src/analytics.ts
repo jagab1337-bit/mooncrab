@@ -11,7 +11,7 @@ export function track(event:Event,seconds?:number) {
 }
 
 export function startAnalytics() {
-  if(!/^\/(?:booking|explore-siargao(?:\/[a-z0-9-]+)?)?$/.test(location.pathname)||navigator.doNotTrack==='1'||(navigator as Navigator&{globalPrivacyControl?:boolean}).globalPrivacyControl)return;
+  if(!/^\/(?:booking|houserules|explore-siargao(?:\/[a-z0-9-]+)?)?$/.test(location.pathname)||navigator.doNotTrack==='1'||(navigator as Navigator&{globalPrivacyControl?:boolean}).globalPrivacyControl)return;
   try {
     const visitor=localStorage.getItem('mooncrab-visitor')||crypto.randomUUID();
     const previous=JSON.parse(sessionStorage.getItem('mooncrab-visit')||'null') as {id:string;at:number}|null;

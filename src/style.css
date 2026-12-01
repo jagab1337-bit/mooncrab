@@ -1,15 +1,15 @@
 :root {
-  /* Luxury-Coastal Editorial Palette */
-  --cream: #f4f0e8;
-  --paper: #faf8f5;
-  --cocoa: #24221f;
-  --cocoa-hover: #3b3732;
+  /* Official Moon Crab Siargao Brand Palette */
+  --cream: #f7eee3;
+  --paper: #fcf8f2;
+  --cocoa: #472f29;
+  --cocoa-hover: #5c3e36;
   --sand: #b7b09e;
-  --sage: #6a7b6b;
-  --ochre: #c59f3d;
+  --sage: #839689;
+  --ochre: #deb52d;
   --green: var(--cocoa);
-  --muted: #6e6a63;
-  --line: #e5dfd3;
+  --muted: #6e5a52;
+  --line: #e2d6c6;
 
   /* Typography System */
   --serif: 'Cormorant Garamond', Georgia, serif;

@@ -1,0 +1,479 @@
+/* Moon Crab Siargao — House Rules Subpage & Booking Callout */
+
+.houserules-main {
+  padding-block: clamp(44px, 5vw, 76px) clamp(64px, 7vw, 104px);
+}
+
+.houserules-hero {
+  max-width: 780px;
+  margin: 0 auto clamp(40px, 5vw, 60px);
+  text-align: center;
+}
+
+.houserules-hero h1 {
+  font-size: var(--text-hero);
+  margin-bottom: 10px;
+}
+
+.houserules-subtitle {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(24px, 2.8vw, 32px);
+  color: var(--sage-ink);
+  margin: 0 0 18px;
+}
+
+.houserules-lead {
+  color: var(--muted);
+  max-width: 600px;
+  margin: 0 auto 24px;
+  font-size: 16px;
+}
+
+.houserules-jump {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.houserules-jump a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--cocoa);
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color var(--motion-fast), background var(--motion-fast);
+}
+
+.houserules-jump a:hover {
+  border-color: var(--sage);
+  background: var(--surface-alt);
+}
+
+.houserules-section {
+  max-width: 1060px;
+  margin: 0 auto clamp(48px, 6vw, 76px);
+}
+
+.houserules-section-head {
+  margin-bottom: 24px;
+}
+
+.houserules-section-head h2 {
+  margin-bottom: 8px;
+}
+
+.houserules-section-head p:not(.eyebrow) {
+  color: var(--muted);
+  max-width: 680px;
+}
+
+/* Section A: 9 Numbered House Rules Grid */
+.houserules-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.houserule-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 22px 24px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
+}
+
+.houserule-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.houserule-card-highlight {
+  grid-column: span 2;
+  border-color: color-mix(in srgb, var(--ochre) 55%, var(--line));
+}
+
+.houserule-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--sage-ink);
+}
+
+.houserule-num::after {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  height: 1px;
+  background: var(--sand);
+}
+
+.houserule-card h3 {
+  font-size: clamp(21px, 1.8vw, 24px);
+  color: var(--cocoa);
+}
+
+.houserule-card p {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.houserule-callout {
+  margin-top: 6px;
+  padding: 13px 15px;
+  border-radius: var(--radius-btn);
+  border-left: 3px solid var(--ochre);
+  background: var(--surface-warm);
+  color: var(--cocoa);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.houserule-callout strong {
+  color: var(--cocoa);
+}
+
+/* Section B: Check-out Policy */
+.houserules-checkout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px 36px;
+  align-items: center;
+  padding: clamp(24px, 3.5vw, 38px);
+  border-radius: var(--radius-card);
+  background: var(--surface-dark);
+  color: var(--on-dark);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.houserules-checkout-time {
+  padding-right: 32px;
+  border-right: 1px solid var(--on-dark-line);
+}
+
+.houserules-checkout-time span {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ochre);
+  margin-bottom: 6px;
+}
+
+.houserules-checkout-time strong {
+  display: block;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: clamp(36px, 4vw, 48px);
+  line-height: 1;
+  color: var(--on-dark);
+  white-space: nowrap;
+}
+
+.houserules-checkout-copy h2 {
+  font-size: clamp(26px, 2.5vw, 34px);
+  color: var(--on-dark);
+  margin-bottom: 8px;
+}
+
+.houserules-checkout-copy h2 em {
+  color: #a9bfb0;
+}
+
+.houserules-checkout-copy p {
+  color: var(--on-dark-muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.houserules-checkout-copy strong {
+  color: var(--ochre);
+}
+
+/* Section C: Housekeeping & Care Fees */
+.houserules-care-intro {
+  padding: 20px 24px;
+  border-radius: var(--radius-card);
+  border: 1px solid color-mix(in srgb, var(--sage) 45%, var(--line));
+  background: var(--surface-sage);
+  margin-bottom: 20px;
+}
+
+.houserules-care-intro p {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--cocoa);
+}
+
+.houserules-care-intro p + p {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.care-accordions {
+  display: grid;
+  gap: 14px;
+}
+
+.care-accordion {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 95%, transparent);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.care-accordion summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  font-family: var(--serif);
+  font-size: clamp(22px, 2vw, 26px);
+  font-weight: 500;
+  color: var(--cocoa);
+  transition: background var(--motion-fast);
+}
+
+.care-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.care-accordion summary:hover {
+  background: var(--surface-alt);
+}
+
+.care-accordion-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1;
+  color: var(--cocoa);
+  flex-shrink: 0;
+  transition: transform var(--motion-fast), background var(--motion-fast);
+}
+
+.care-accordion[open] .care-accordion-toggle {
+  transform: rotate(45deg);
+  background: var(--surface-muted);
+}
+
+.care-accordion-body {
+  padding: 0 24px 22px;
+  border-top: 1px solid var(--line);
+}
+
+.care-accordion-note {
+  margin: 14px 0 12px;
+  font-size: 13.5px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.care-fee-table-wrap {
+  overflow-x: auto;
+  margin-top: 10px;
+}
+
+.care-fee-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+
+.care-fee-table th,
+.care-fee-table td {
+  padding: 12px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.care-fee-table thead th {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.care-fee-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.care-fee-item {
+  font-weight: 500;
+  color: var(--cocoa);
+}
+
+.care-fee-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.care-fee-amount {
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--cocoa);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Section D: Stay Connected Card */
+.houserules-connect {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: clamp(28px, 4vw, 44px);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 95%, transparent);
+  text-align: center;
+  box-shadow: var(--shadow-card);
+}
+
+.houserules-connect h2 {
+  margin-bottom: 10px;
+}
+
+.houserules-phone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 6px;
+  font-family: var(--serif);
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 500;
+  color: var(--cocoa);
+}
+
+.houserules-phone:hover {
+  color: var(--sage-ink);
+}
+
+.houserules-phone-note {
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 22px;
+}
+
+.houserules-connect-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.houserules-closing {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(20px, 2.2vw, 24px);
+  color: var(--sage-ink);
+}
+
+/* Dedicated Callout Section at the Bottom of the Booking Page */
+.booking-houserules-callout {
+  margin-top: clamp(44px, 5vw, 68px);
+  padding: clamp(24px, 3.2vw, 36px);
+  border-radius: var(--radius-card);
+  border: 1px solid color-mix(in srgb, var(--sage) 45%, var(--line));
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 28px;
+}
+
+.booking-houserules-callout .eyebrow {
+  margin-bottom: 6px;
+  color: var(--sage-ink);
+}
+
+.booking-houserules-callout p:not(.eyebrow) {
+  font-family: var(--serif);
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.25;
+  color: var(--cocoa);
+  max-width: 560px;
+}
+
+@media (max-width: 960px) {
+  .houserules-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .houserule-card-highlight {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 680px) {
+  .houserules-grid {
+    grid-template-columns: 1fr;
+  }
+  .houserule-card-highlight {
+    grid-column: span 1;
+  }
+  .houserules-checkout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .houserules-checkout-time {
+    padding-right: 0;
+    padding-bottom: 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--on-dark-line);
+  }
+  .care-accordion summary {
+    padding: 16px 18px;
+  }
+  .care-accordion-body {
+    padding: 0 18px 18px;
+  }
+  .care-fee-table th,
+  .care-fee-table td {
+    padding: 10px 6px;
+    font-size: 13.5px;
+  }
+  .care-fee-amount {
+    white-space: normal;
+  }
+  .booking-houserules-callout {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

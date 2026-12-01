@@ -1,0 +1,137 @@
+/* Moon Crab Siargao — Animated Tropical Botanical Background
+   Banana leaves & Bird-of-Paradise (Strelitzia) inspired by Albularya's restraint & motion physics. */
+
+.botanical-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.has-botanicals {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+
+.botanical-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  contain: paint;
+  --botanical-leaf: #627a6b;
+  --botanical-vein: #4a6153;
+  --botanical-bloom: #c89412;
+  --botanical-accent: #472f29;
+}
+
+.botanical-scene.botanical-tone-warm {
+  --botanical-leaf: #7d6d5a;
+  --botanical-vein: #5f4b43;
+  --botanical-bloom: #c89412;
+  --botanical-accent: #556b5d;
+}
+
+.botanical-scene.botanical-tone-dark {
+  --botanical-leaf: #d7c7b6;
+  --botanical-vein: #f7eee3;
+  --botanical-bloom: #deb52d;
+  --botanical-accent: #a9bfb0;
+}
+
+[data-theme=dark] .botanical-scene {
+  --botanical-leaf: #96ad9e;
+  --botanical-vein: #c5d6cb;
+  --botanical-bloom: #deb52d;
+  --botanical-accent: #d9c9b8;
+}
+
+[data-theme=dark] .botanical-scene.botanical-tone-warm {
+  --botanical-leaf: #b7a894;
+  --botanical-vein: #e5d8c8;
+  --botanical-bloom: #deb52d;
+  --botanical-accent: #a9bfb0;
+}
+
+.tropical-motif {
+  position: absolute;
+  display: block;
+  transform: translate3d(0, var(--leaf-scroll, 0px), 0);
+  will-change: transform;
+}
+
+.tropical-motif svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: calc(var(--motif-opacity, 0.14) * 1.45);
+  transform-origin: 50% 88%;
+  animation: mooncrab-botanical-sway var(--motif-duration, 26s) ease-in-out var(--motif-delay, 0s) infinite alternate;
+  animation-play-state: paused;
+}
+
+.botanical-scene.motion-active .tropical-motif svg {
+  animation-play-state: running;
+}
+
+.botanical-scene.botanical-tone-dark .tropical-motif svg {
+  opacity: calc(var(--motif-opacity, 0.14) * 1.15);
+}
+
+[data-theme=dark] .botanical-scene .tropical-motif svg {
+  opacity: calc(var(--motif-opacity, 0.14) * 1.15);
+}
+
+@keyframes mooncrab-botanical-sway {
+  0% {
+    transform: rotate(calc(var(--leaf-tilt, 0deg) - 5.5deg)) scaleX(var(--leaf-flip, 1)) translate3d(0, 7px, 0) scale(0.985);
+  }
+  50% {
+    transform: rotate(calc(var(--leaf-tilt, 0deg) + 1.5deg)) scaleX(var(--leaf-flip, 1)) translate3d(3px, -3px, 0) scale(1.01);
+  }
+  100% {
+    transform: rotate(calc(var(--leaf-tilt, 0deg) + 6deg)) scaleX(var(--leaf-flip, 1)) translate3d(6px, -11px, 0) scale(1.028);
+  }
+}
+
+/* Keep foreground surfaces crisp and legible over lush botanicals */
+.hero-art,
+.stay-facts,
+.pickup-copy,
+.service-grid article,
+.faq details,
+.review-card,
+.booking-room,
+.calendar-panel,
+.destination-card,
+.explore-feature,
+.explore-help,
+.guide-side,
+.guide-journey,
+.guide-source-note {
+  position: relative;
+}
+
+@media (max-width: 760px) {
+  .tropical-motif {
+    width: calc(var(--motif-w, 200px) * 0.72) !important;
+    height: calc(var(--motif-h, 280px) * 0.72) !important;
+  }
+  .tropical-motif svg {
+    opacity: calc(var(--motif-opacity, 0.14) * 0.88);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tropical-motif {
+    transform: none !important;
+    will-change: auto;
+  }
+  .tropical-motif svg {
+    animation: none !important;
+    transform: rotate(var(--leaf-tilt, 0deg)) scaleX(var(--leaf-flip, 1));
+  }
+}
