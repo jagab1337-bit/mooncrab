@@ -1,6 +1,6 @@
 import './admin-workspace.css';
 
-export type AdminFetch = (path: string, method?: string, body?: unknown) => Promise<Record<string, unknown>>;
+export type AdminFetch = (path: string, method?: string, body?: unknown, timeoutMs?: number) => Promise<Record<string, unknown>>;
 export type RecordIdentity = { id: string; revision: string; createdAt: string; updatedAt: string };
 export const workspaceUrl = (section: string) => `/api/admin/workspace?section=${section}`;
 export const money = (cents: number) => new Intl.NumberFormat('en-PH', {

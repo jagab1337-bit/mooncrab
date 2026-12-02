@@ -22,11 +22,11 @@ function formatSyncTimestamp(iso: string | null): string {
   }
 }
 
-function syncBadgeLabel(state: string): string {
+function syncBadgeLabel(state: string, hasUrl: boolean): string {
   if (state === 'ok') return 'Synced';
   if (state === 'blocked') return 'Blocked / Needs key';
   if (state === 'error') return 'Error';
-  return 'Ready';
+  return hasUrl ? 'Ready' : 'No URL';
 }
 
 export async function renderAdminReviews(container: HTMLElement, request: AdminFetch) {
@@ -35,7 +35,7 @@ export async function renderAdminReviews(container: HTMLElement, request: AdminF
       <div class="review-sync-header">
         <div>
           <h3 id="review-sync-heading">Automated Review Sync</h3>
-          <p class="owner-hint">Checks daily for new reviews on Airbnb, Booking.com, Agoda, and Facebook. Last synced: <strong data-last-synced>Checking…</strong></p>
+          <p class="owner-hint">Checks daily via Apify for new reviews across configured platforms (auto-publishes 4–5★, saves lower ratings as drafts). Last synced: <strong data-last-synced>Checking…</strong></p>
         </div>
         <button type="button" class="owner-primary review-sync-button" data-sync-reviews>
           <span class="review-sync-spinner" aria-hidden="true" hidden></span>
@@ -45,12 +45,16 @@ export async function renderAdminReviews(container: HTMLElement, request: AdminF
       <p class="workspace-status" data-sync-status role="status" aria-live="polite"></p>
       <div class="review-sync-grid" data-sync-platforms></div>
       <details class="review-sync-sources">
-        <summary>Edit listing URLs (Airbnb, Booking.com, Agoda, Facebook)</summary>
+        <summary>Edit listing URLs (Airbnb, Google Maps, Booking.com, Facebook, Agoda, Tripadvisor, Trip.com, Traveloka)</summary>
         <form class="workspace-form review-sync-config-form" data-sync-config-form>
           <label class="workspace-full">Airbnb listing URL<input type="url" name="airbnb" maxlength="500" placeholder="https://www.airbnb.com/rooms/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.airbnb)}"></label>
+          <label class="workspace-full">Google Maps place URL<input type="url" name="google" maxlength="500" placeholder="https://maps.app.goo.gl/… or https://www.google.com/maps/place/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.google)}"></label>
           <label class="workspace-full">Booking.com listing URL<input type="url" name="booking" maxlength="500" placeholder="https://www.booking.com/hotel/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.booking)}"></label>
-          <label class="workspace-full">Agoda listing URL<input type="url" name="agoda" maxlength="500" placeholder="https://www.agoda.com/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.agoda)}"></label>
           <label class="workspace-full">Facebook page / reviews URL<input type="url" name="facebook" maxlength="500" placeholder="https://www.facebook.com/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.facebook)}"></label>
+          <label class="workspace-full">Agoda listing URL<input type="url" name="agoda" maxlength="500" placeholder="https://www.agoda.com/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.agoda)}"></label>
+          <label class="workspace-full">Tripadvisor listing URL (optional)<input type="url" name="tripadvisor" maxlength="500" placeholder="https://www.tripadvisor.com/Hotel_Review-…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.tripadvisor)}"></label>
+          <label class="workspace-full">Trip.com listing URL (optional)<input type="url" name="tripcom" maxlength="500" placeholder="https://www.trip.com/hotels/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.tripcom)}"></label>
+          <label class="workspace-full">Traveloka listing URL (optional)<input type="url" name="traveloka" maxlength="500" placeholder="https://www.traveloka.com/…" value="${escape(DEFAULT_REVIEW_SYNC_SOURCES.traveloka)}"></label>
           <div class="workspace-actions workspace-full">
             <button type="submit" data-save-sources>Save listing URLs</button>
           </div>
@@ -107,10 +111,10 @@ export async function renderAdminReviews(container: HTMLElement, request: AdminF
       <article class="review-sync-card" data-platform="${escape(item.platform)}">
         <div class="review-sync-card-head">
           <strong>${escape(item.label)}</strong>
-          <span class="email-state" data-state="${item.status === 'ok' ? 'enabled' : item.status === 'error' || item.status === 'blocked' ? 'failed' : 'pending'}">${escape(syncBadgeLabel(item.status))}</span>
+          <span class="email-state" data-state="${item.status === 'ok' ? 'enabled' : item.status === 'error' || item.status === 'blocked' ? 'failed' : 'pending'}">${escape(syncBadgeLabel(item.status, Boolean(item.url)))}</span>
         </div>
         <p class="review-sync-card-msg">${escape(item.message)}</p>
-        <p class="review-sync-card-meta">${item.importedCount > 0 ? `+${item.importedCount} imported` : `${item.fetchedCount} checked`}${item.adapter && item.adapter !== 'pending' ? ` · ${escape(item.adapter)}` : ''}</p>
+        <p class="review-sync-card-meta">${item.importedCount > 0 ? `+${item.importedCount} imported${item.draftCount ? ` (${item.draftCount} draft)` : ''}` : `${item.fetchedCount} checked`}${item.adapter && item.adapter !== 'pending' && item.adapter !== 'none' ? ` · ${escape(item.adapter)}` : ''}</p>
       </article>`).join('');
   }
   function update(data: Record<string, unknown>) {
@@ -124,22 +128,25 @@ export async function renderAdminReviews(container: HTMLElement, request: AdminF
     syncButton.disabled = true;
     syncSpinner.hidden = false;
     syncLabel.textContent = 'Syncing reviews…';
-    syncStatus.textContent = 'Checking Airbnb, Booking.com, Agoda, and Facebook for new guest reviews…';
+    syncStatus.textContent = 'Checking configured listing platforms in parallel for new guest reviews…';
     try {
-      const data = await request(syncEndpoint, 'POST', { action: 'sync' });
+      const data = await request(syncEndpoint, 'POST', { action: 'sync' }, 65000);
       const sync = data.sync as ReviewSyncSummary | undefined;
       if (sync) renderSyncSummary(sync);
       if (Array.isArray(data.reviews)) update(data);
       const imported = sync?.totalImported ?? 0;
+      const drafts = sync?.draftCount ?? 0;
       const issues = sync?.platforms.filter(p => p.status === 'blocked' || p.status === 'error').length ?? 0;
       if (sync?.busy) {
         syncStatus.textContent = 'Another review sync is already running. Try again in a moment.';
       } else if (imported > 0) {
-        syncStatus.textContent = `Imported ${imported} new guest review${imported === 1 ? '' : 's'}${issues ? ` (${issues} platform${issues === 1 ? '' : 's'} need attention below)` : ''}.`;
+        const draftNote = drafts > 0 ? ` (${drafts} saved as draft for review)` : '';
+        const issueNote = issues ? ` · ${issues} platform${issues === 1 ? '' : 's'} need attention below` : '';
+        syncStatus.textContent = `Imported ${imported} new guest review${imported === 1 ? '' : 's'}${draftNote}${issueNote}.`;
       } else if (issues > 0) {
         syncStatus.textContent = `Sync completed with ${issues} platform${issues === 1 ? '' : 's'} blocked or unavailable. See details below.`;
       } else {
-        syncStatus.textContent = 'Sync complete. All platforms are up to date — no new reviews found.';
+        syncStatus.textContent = 'Sync complete. All configured platforms are up to date — no new reviews found.';
       }
     } catch (error) {
       showError(syncStatus, error);

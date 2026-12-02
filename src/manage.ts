@@ -230,8 +230,8 @@ export async function renderManage(container: HTMLElement): Promise<void> {
 
   document.addEventListener('mooncrab-language-change', () => translateReviewLabels(nav));
 
-  async function adminFetch(path: string, method = 'GET', body?: unknown): Promise<Record<string, unknown>> {
-    const response = await fetch(path, { method, credentials: 'same-origin', cache: 'no-store', headers: { ...authHeaders(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20000) });
+  async function adminFetch(path: string, method = 'GET', body?: unknown, timeoutMs = 20000): Promise<Record<string, unknown>> {
+    const response = await fetch(path, { method, credentials: 'same-origin', cache: 'no-store', headers: { ...authHeaders(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(timeoutMs) });
     const result = await response.json() as Record<string, unknown>;
     if (response.status === 401 && authenticated) expireSession();
     if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'The request could not be completed.');

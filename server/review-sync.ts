@@ -14,9 +14,10 @@ const SYNC_CONFIG_KEY = 'mooncrab:reviews:sync-config:v1';
 const SYNC_STATE_KEY = 'mooncrab:reviews:sync-state:v1';
 const SYNC_LOCK_KEY = 'mooncrab:reviews:sync-lock';
 const MAX_FETCH_BYTES = 2 * 1024 * 1024;
+export const MAX_APIFY_REVIEWS_PER_PLATFORM = 20;
 const RELEASE_LOCK_SCRIPT = `if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0`;
 
-const PLATFORM_META: Record<SyncPlatform, { source: ReviewSource; label: string; defaultScale: 5 | 10; hosts: string[]; defaultApifyActor: string; envUrlKey: string }> = {
+export const PLATFORM_META: Record<SyncPlatform, { source: ReviewSource; label: string; defaultScale: 5 | 10; hosts: string[]; defaultApifyActor: string; envUrlKey: string }> = {
   airbnb: {
     source: 'Airbnb',
     label: 'Airbnb',
@@ -24,6 +25,14 @@ const PLATFORM_META: Record<SyncPlatform, { source: ReviewSource; label: string;
     hosts: ['airbnb.com', 'airbnb.co.uk', 'airbnb.com.ph', 'airbnb.ca', 'airbnb.com.au', 'airbnb.fr', 'airbnb.de', 'airbnb.it', 'airbnb.es'],
     defaultApifyActor: 'tri_angle~airbnb-reviews-scraper',
     envUrlKey: 'REVIEWS_AIRBNB_URL',
+  },
+  google: {
+    source: 'Google',
+    label: 'Google Maps',
+    defaultScale: 5,
+    hosts: ['google.com', 'google.com.ph', 'google.co.uk', 'google.com.au', 'maps.google.com', 'maps.app.goo.gl', 'goo.gl', 'g.page', 'share.google'],
+    defaultApifyActor: 'compass~google-maps-reviews-scraper',
+    envUrlKey: 'REVIEWS_GOOGLE_URL',
   },
   booking: {
     source: 'Booking.com',
@@ -33,14 +42,6 @@ const PLATFORM_META: Record<SyncPlatform, { source: ReviewSource; label: string;
     defaultApifyActor: 'voyager~booking-reviews-scraper',
     envUrlKey: 'REVIEWS_BOOKING_URL',
   },
-  agoda: {
-    source: 'Agoda',
-    label: 'Agoda',
-    defaultScale: 10,
-    hosts: ['agoda.com', 'm.agoda.com'],
-    defaultApifyActor: 'getdataforme~agoda-reviews-scraper',
-    envUrlKey: 'REVIEWS_AGODA_URL',
-  },
   facebook: {
     source: 'Facebook',
     label: 'Facebook',
@@ -48,6 +49,38 @@ const PLATFORM_META: Record<SyncPlatform, { source: ReviewSource; label: string;
     hosts: ['facebook.com', 'm.facebook.com', 'web.facebook.com', 'fb.com'],
     defaultApifyActor: 'apify~facebook-reviews-scraper',
     envUrlKey: 'REVIEWS_FACEBOOK_URL',
+  },
+  agoda: {
+    source: 'Agoda',
+    label: 'Agoda',
+    defaultScale: 10,
+    hosts: ['agoda.com', 'm.agoda.com'],
+    defaultApifyActor: 'knagymate~fast-agoda-reviews-scraper',
+    envUrlKey: 'REVIEWS_AGODA_URL',
+  },
+  tripadvisor: {
+    source: 'Tripadvisor',
+    label: 'Tripadvisor',
+    defaultScale: 5,
+    hosts: ['tripadvisor.com', 'tripadvisor.com.ph', 'tripadvisor.co.uk', 'tripadvisor.com.au', 'tripadvisor.ca', 'tripadvisor.com.sg', 'tripadvisor.fr', 'tripadvisor.de', 'tripadvisor.es', 'tripadvisor.it', 'tripadvisor.jp'],
+    defaultApifyActor: 'maxcopell~tripadvisor-reviews',
+    envUrlKey: 'REVIEWS_TRIPADVISOR_URL',
+  },
+  tripcom: {
+    source: 'Trip.com',
+    label: 'Trip.com',
+    defaultScale: 10,
+    hosts: ['trip.com', 'ph.trip.com', 'us.trip.com', 'uk.trip.com', 'sg.trip.com', 'au.trip.com', 'm.trip.com', 'ctrip.com'],
+    defaultApifyActor: 'knagymate~trip-com-reviews-scraper',
+    envUrlKey: 'REVIEWS_TRIPCOM_URL',
+  },
+  traveloka: {
+    source: 'Traveloka',
+    label: 'Traveloka',
+    defaultScale: 10,
+    hosts: ['traveloka.com', 'm.traveloka.com'],
+    defaultApifyActor: 'knagymate~traveloka-reviews-scraper',
+    envUrlKey: 'REVIEWS_TRAVELOKA_URL',
   },
 };
 
@@ -69,6 +102,8 @@ export interface ReviewSyncOptions extends HandlerOptions {
 interface StoredSyncState {
   lastSyncedAt: string | null;
   totalImported: number;
+  publishedCount?: number;
+  draftCount?: number;
   platforms: Partial<Record<SyncPlatform, ReviewSyncPlatformStatus>>;
 }
 
@@ -79,7 +114,7 @@ const PRIVATE_PATTERNS = [
 ];
 
 function cronAuthorized(req: ApiRequest, env: Environment): boolean {
-  const expected = env.CRON_SECRET;
+  const expected = env.CRON_SECRET?.trim();
   const supplied = req.headers.authorization;
   if (!expected || typeof supplied !== 'string') return false;
   const hash = (value: string) => createHash('sha256').update(value).digest();
@@ -137,9 +172,20 @@ function sanitizeReviewText(input: string): string {
 }
 
 export function parseReviewDate(raw: unknown, now: Date): string {
+  const today = manilaDate(now);
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    const ms = raw > 1e12 ? raw : raw * 1000;
+    const formatted = new Date(ms).toISOString().slice(0, 10);
+    return isValidDate(formatted) && formatted <= today ? formatted : '';
+  }
   if (typeof raw !== 'string' || !raw.trim()) return '';
   const trimmed = raw.trim();
-  const today = manilaDate(now);
+  if (/^\d{10,13}$/.test(trimmed)) {
+    const num = Number(trimmed);
+    const ms = trimmed.length >= 13 ? num : num * 1000;
+    const formatted = new Date(ms).toISOString().slice(0, 10);
+    return isValidDate(formatted) && formatted <= today ? formatted : '';
+  }
   const isoMatch = trimmed.match(/\b(\d{4}-\d{2}-\d{2})\b/);
   if (isoMatch && isValidDate(isoMatch[1]) && isoMatch[1] <= today) return isoMatch[1];
   const parsed = Date.parse(trimmed);
@@ -148,15 +194,36 @@ export function parseReviewDate(raw: unknown, now: Date): string {
   return isValidDate(formatted) && formatted <= today ? formatted : '';
 }
 
+function normalizeForFingerprint(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
 export function reviewFingerprint(source: ReviewSource, name: string, text: string): string {
-  const norm = (value: string) => value.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  return `${source.toLowerCase()}|${norm(name).slice(0, 60)}|${norm(text).slice(0, 160)}`;
+  return `${source.toLowerCase()}|${normalizeForFingerprint(name).slice(0, 60)}|${normalizeForFingerprint(text).slice(0, 160)}`;
+}
+
+export function reviewTextFingerprint(source: ReviewSource, text: string): string | null {
+  const normalized = normalizeForFingerprint(text);
+  // Only match by text alone when the review body is substantial enough to be unique.
+  if (normalized.length < 40) return null;
+  return `${source.toLowerCase()}|text|${normalized.slice(0, 160)}`;
+}
+
+export function shouldAutoPublishRating(rating: number | null, scale: 5 | 10): boolean {
+  if (rating === null || !Number.isFinite(rating) || rating <= 0) return false;
+  const fiveStarEquivalent = scale === 10 ? rating / 2 : rating;
+  return fiveStarEquivalent >= 4;
 }
 
 function normalizeRating(rawRating: unknown, rawBest: unknown, defaultScale: 5 | 10): { rating: number | null; scale: 5 | 10 } {
-  const parsed = typeof rawRating === 'number' ? rawRating : typeof rawRating === 'string' ? Number(rawRating) : NaN;
-  const best = typeof rawBest === 'number' ? rawBest : typeof rawBest === 'string' ? Number(rawBest) : defaultScale;
-  const scale: 5 | 10 = best === 10 || (Number.isFinite(parsed) && parsed > 5) ? 10 : defaultScale;
+  const parsed = typeof rawRating === 'number' ? rawRating : typeof rawRating === 'string' && rawRating.trim() ? Number(rawRating.replace(',', '.')) : NaN;
+  const best = typeof rawBest === 'number' ? rawBest : typeof rawBest === 'string' && rawBest.trim() ? Number(rawBest) : defaultScale;
+  const scale: 5 | 10 = best === 10 || (Number.isFinite(parsed) && parsed > 5) ? 10 : best === 5 ? 5 : defaultScale;
   if (!Number.isFinite(parsed) || parsed <= 0 || parsed > scale) return { rating: null, scale };
   return { rating: Math.round(parsed * 10) / 10, scale };
 }
@@ -285,36 +352,142 @@ async function readBoundedText(response: Response): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-function mapApifyItems(items: unknown[], platform: SyncPlatform): ExtractedReview[] {
+function firstNonEmptyString(...values: unknown[]): string {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+export function mapApifyItems(items: unknown[], platform: SyncPlatform): ExtractedReview[] {
   const meta = PLATFORM_META[platform];
   const out: ExtractedReview[] = [];
-  for (const raw of items) {
+  const bounded = items.slice(0, MAX_APIFY_REVIEWS_PER_PLATFORM);
+
+  for (const raw of bounded) {
     if (!raw || typeof raw !== 'object') continue;
     const item = raw as Record<string, unknown>;
-    const reviewer = item.reviewer as Record<string, unknown> | undefined;
-    const user = item.user as Record<string, unknown> | undefined;
-    const name = String(
-      item.guestName ?? item.reviewerName ?? item.userName ?? item.authorName ?? item.author
-      ?? reviewer?.firstName ?? reviewer?.name ?? user?.name ?? 'Guest'
-    ).trim();
-    const pos = typeof item.likedText === 'string' ? item.likedText : typeof item.positive === 'string' ? item.positive : '';
-    const neg = typeof item.dislikedText === 'string' ? item.dislikedText : typeof item.negative === 'string' ? item.negative : '';
-    const text = String(
-      item.comments ?? item.reviewText ?? item.text ?? item.review ?? item.reviewComments ?? item.message
-      ?? ([pos, neg].filter(Boolean).join('\n\n'))
-    ).trim();
-    if (!text) continue;
-    const { rating, scale } = normalizeRating(
-      item.rating ?? item.score ?? item.stars ?? item.reviewScore,
-      meta.defaultScale,
-      meta.defaultScale,
+    const reviewer = item.reviewer && typeof item.reviewer === 'object' ? item.reviewer as Record<string, unknown> : undefined;
+    const reviewerInfo = item.reviewerInfo && typeof item.reviewerInfo === 'object' ? item.reviewerInfo as Record<string, unknown> : undefined;
+    const user = item.user && typeof item.user === 'object' ? item.user as Record<string, unknown> : undefined;
+    const authorObj = item.author && typeof item.author === 'object' ? item.author as Record<string, unknown> : undefined;
+
+    const name = firstNonEmptyString(
+      item.guestName,
+      item.reviewerName,
+      item.reviewerDisplayName,
+      item.userName,
+      item.userNickName,
+      item.authorName,
+      typeof item.author === 'string' ? item.author : authorObj?.name,
+      reviewer?.firstName,
+      reviewer?.name,
+      reviewerInfo?.displayMemberName,
+      user?.name,
+      user?.username,
+      item.username,
+      platform === 'google' ? item.name : undefined,
+    ) || 'Guest';
+
+    const pos = firstNonEmptyString(item.likedText, item.Liked, item.positive, item.pros);
+    const neg = firstNonEmptyString(item.dislikedText, item.Disliked, item.negative, item.cons);
+    const likedCombined = [pos, neg].filter(Boolean).join('\n\n');
+    const titleFallback = firstNonEmptyString(item.reviewTitle, item.title);
+    const text = firstNonEmptyString(
+      item.comments,
+      item.localizedText,
+      item.reviewComments,
+      item.originalReviewComments,
+      item.reviewText,
+      item.reviewComment,
+      item.text,
+      item.textTranslated,
+      item.content,
+      item.originalContent,
+      item.review,
+      item.message,
+      likedCombined,
+      titleFallback,
     );
-    const date = String(item.createdAt ?? item.reviewDate ?? item.date ?? item.publishedAt ?? item.created_time ?? '');
-    const externalId = item.id !== undefined ? `${platform}:${String(item.id)}` : undefined;
-    const url = typeof item.reviewUrl === 'string' ? item.reviewUrl : typeof item.url === 'string' ? item.url : undefined;
+    if (!text) continue;
+
+    let rawRating: unknown = item.rating ?? item.stars ?? item.score ?? item.reviewScore ?? item.overallScore ?? item.bubbleRating;
+    let rawBest: unknown = item.maxRating ?? item.bestRating ?? item.scale ?? meta.defaultScale;
+    if ((rawRating === undefined || rawRating === null || rawRating === '') && platform === 'facebook') {
+      if (typeof item.isRecommended === 'boolean') {
+        rawRating = item.isRecommended ? 5 : 1;
+        rawBest = 5;
+      } else if (item.recommendation_type === 'positive') {
+        rawRating = 5;
+        rawBest = 5;
+      } else if (item.recommendation_type === 'negative') {
+        rawRating = 1;
+        rawBest = 5;
+      }
+    }
+    const { rating, scale } = normalizeRating(rawRating, rawBest, meta.defaultScale);
+
+    const rawDate = item.publishedAtDate ?? item.publishedAt ?? item.publishedDate
+      ?? item.createdAt ?? item.reviewDate ?? item.formattedReviewDate
+      ?? item.createTime ?? item.reviewTime ?? item.date ?? item.created_time ?? item.timestamp ?? '';
+    const date = typeof rawDate === 'number' ? String(rawDate) : typeof rawDate === 'string' ? rawDate : '';
+
+    const rawId = item.reviewId ?? item.hotelReviewId ?? item.feedbackId ?? item.id ?? item.review_id ?? item.commentId;
+    const externalId = rawId !== undefined && rawId !== null && String(rawId).trim()
+      ? `${platform}:${String(rawId).trim()}`
+      : undefined;
+
+    const url = firstNonEmptyString(item.reviewUrl, item.url, item.link, item.pageUrl) || undefined;
     out.push({ externalId, name, text, rating, scale, date, url });
   }
   return out;
+}
+
+export function buildApifyActorInput(platform: SyncPlatform, targetUrl: string): Record<string, unknown> {
+  const max = MAX_APIFY_REVIEWS_PER_PLATFORM;
+  switch (platform) {
+    case 'airbnb':
+      return { startUrls: [{ url: targetUrl }], maxReviews: max };
+    case 'google':
+      return {
+        startUrls: [{ url: targetUrl }],
+        maxReviews: max,
+        reviewsSort: 'newest',
+        reviewsOrigin: 'google',
+        personalData: true,
+      };
+    case 'booking':
+      return { startUrls: [{ url: targetUrl }], maxReviewsPerHotel: max, sortReviewsBy: 'f_recent_desc' };
+    case 'facebook':
+      return { startUrls: [{ url: targetUrl }], resultsLimit: max };
+    case 'agoda':
+      return { hotelUrl: targetUrl, maxReviewsPerHotel: max, sortBy: 'MOST_RECENT', enabledProviders: ['Agoda'] };
+    case 'tripadvisor':
+      return { startUrls: [{ url: targetUrl }], maxReviews: max, scrapeReviewerInfo: true };
+    case 'tripcom':
+      return { hotelUrl: targetUrl, maxReviews: max, sortBy: 'mostRecent' };
+    case 'traveloka':
+      return { startUrls: [{ url: targetUrl }], maxReviewsPerPage: max, sortBy: 'SORT_DATE_DESCENDING' };
+  }
+}
+
+async function resolveGoogleMapsUrl(targetUrl: string, fetcher: typeof fetch): Promise<string> {
+  try {
+    const parsed = new URL(targetUrl);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    if (host !== 'maps.app.goo.gl' && host !== 'goo.gl') return targetUrl;
+    const response = await fetcher(targetUrl, {
+      method: 'HEAD',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5_000),
+    });
+    const location = response.headers.get('location');
+    if (!location) return targetUrl;
+    const resolved = validatePlatformUrl('google', location);
+    return resolved || targetUrl;
+  } catch {
+    return targetUrl;
+  }
 }
 
 async function fetchViaApify(platform: SyncPlatform, targetUrl: string, env: Environment, fetcher: typeof fetch): Promise<ExtractedReview[]> {
@@ -322,23 +495,25 @@ async function fetchViaApify(platform: SyncPlatform, targetUrl: string, env: Env
   if (!token) throw new Error('apify_unconfigured');
   const actorEnvKey = `APIFY_${platform.toUpperCase()}_ACTOR`;
   const actor = (env[actorEnvKey]?.trim() || PLATFORM_META[platform].defaultApifyActor).replace('/', '~');
-  const inputByPlatform: Record<SyncPlatform, Record<string, unknown>> = {
-    airbnb: { startUrls: [{ url: targetUrl }], maxReviews: 30 },
-    booking: { startUrls: [{ url: targetUrl }], maxReviewsPerHotel: 30, sortReviewsBy: 'f_recent_desc' },
-    agoda: { startUrls: [{ url: targetUrl }], maxReviews: 30 },
-    facebook: { startUrls: [{ url: targetUrl }], resultsLimit: 30 },
-  };
-  const endpoint = `https://api.apify.com/v2/acts/${encodeURIComponent(actor)}/run-sync-get-dataset-items?timeout=45&memory=256`;
+  const actorTargetUrl = platform === 'google' ? await resolveGoogleMapsUrl(targetUrl, fetcher) : targetUrl;
+  const endpoint = `https://api.apify.com/v2/acts/${encodeURIComponent(actor)}/run-sync-get-dataset-items?timeout=45&limit=${MAX_APIFY_REVIEWS_PER_PLATFORM}`;
   const response = await fetcher(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify(inputByPlatform[platform]),
+    body: JSON.stringify(buildApifyActorInput(platform, actorTargetUrl)),
     signal: AbortSignal.timeout(50_000),
   });
   if (!response.ok) throw new Error(`apify_http_${response.status}`);
   const items = await response.json();
   if (!Array.isArray(items)) return [];
-  return mapApifyItems(items, platform);
+  const mapped = mapApifyItems(items, platform);
+  if (mapped.length === 0 && items.length === 1 && items[0] && typeof items[0] === 'object') {
+    const first = items[0] as Record<string, unknown>;
+    if (typeof first.error === 'string' && !/no[_\s-]?reviews/i.test(first.error)) {
+      throw new Error(`apify_actor_${first.error.slice(0, 60)}`);
+    }
+  }
+  return mapped;
 }
 
 async function fetchViaFacebookGraph(env: Environment, fetcher: typeof fetch): Promise<ExtractedReview[]> {
@@ -347,7 +522,7 @@ async function fetchViaFacebookGraph(env: Environment, fetcher: typeof fetch): P
   if (!pageId || !token) throw new Error('fb_graph_unconfigured');
   const url = new URL(`https://graph.facebook.com/v21.0/${encodeURIComponent(pageId)}/ratings`);
   url.searchParams.set('fields', 'reviewer,rating,recommendation_type,review_text,created_time,open_graph_story');
-  url.searchParams.set('limit', '50');
+  url.searchParams.set('limit', String(MAX_APIFY_REVIEWS_PER_PLATFORM));
   url.searchParams.set('access_token', token);
   const response = await fetcher(url, { signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`fb_graph_http_${response.status}`);
@@ -360,7 +535,11 @@ async function fetchViaFacebookGraph(env: Environment, fetcher: typeof fetch): P
     const story = row.open_graph_story as Record<string, unknown> | undefined;
     const rating = typeof row.rating === 'number'
       ? row.rating
-      : row.recommendation_type === 'positive' ? 5 : null;
+      : row.recommendation_type === 'positive'
+        ? 5
+        : row.recommendation_type === 'negative'
+          ? 1
+          : null;
     return [{
       externalId: typeof story?.id === 'string' ? `facebook:${story.id}` : undefined,
       name: String(reviewer?.name ?? 'Facebook Guest'),
@@ -412,9 +591,13 @@ async function fetchCustomFeed(env: Environment, fetcher: typeof fetch): Promise
     const item = row as Record<string, unknown>;
     const rawSource = String(item.source ?? item.platform ?? '').toLowerCase();
     const platform: SyncPlatform | undefined = rawSource.includes('airbnb') ? 'airbnb'
+      : rawSource.includes('google') ? 'google'
       : rawSource.includes('booking') ? 'booking'
-      : rawSource.includes('agoda') ? 'agoda'
       : rawSource.includes('facebook') ? 'facebook'
+      : rawSource.includes('agoda') ? 'agoda'
+      : rawSource.includes('tripadvisor') ? 'tripadvisor'
+      : rawSource.includes('trip.com') || rawSource.includes('tripcom') ? 'tripcom'
+      : rawSource.includes('traveloka') ? 'traveloka'
       : undefined;
     if (!platform) continue;
     const mapped = mapApifyItems([item], platform);
@@ -464,13 +647,15 @@ function buildDefaultPlatformStatuses(sources: ReviewSyncSources, stored?: Store
       source: meta.source,
       label: meta.label,
       url: sources[platform],
-      status: sources[platform] ? 'unconfigured' : 'unconfigured',
+      status: 'unconfigured',
       adapter: 'pending',
       lastAttempt: null,
       lastSuccess: null,
       fetchedCount: 0,
       importedCount: 0,
-      message: sources[platform] ? 'Ready to sync.' : 'Add a listing URL to enable sync.',
+      publishedCount: 0,
+      draftCount: 0,
+      message: sources[platform] ? 'Ready to sync.' : 'Add a listing URL below to enable sync.',
     };
   });
 }
@@ -486,6 +671,8 @@ export async function getReviewSyncSummary(command: RedisCommand, env: Environme
     lastSyncedAt: stored?.lastSyncedAt ?? null,
     busy: false,
     totalImported: stored?.totalImported ?? 0,
+    publishedCount: stored?.publishedCount ?? 0,
+    draftCount: stored?.draftCount ?? 0,
     sources,
     platforms: buildDefaultPlatformStatuses(sources, stored),
     configuredAdapters: adapterFlags(env),
@@ -562,8 +749,8 @@ async function fetchPlatformReviews(
     }
     if (looksBlocked(response.status, html)) {
       const envHint = platform === 'facebook'
-        ? 'Add FACEBOOK_PAGE_ID + FACEBOOK_PAGE_ACCESS_TOKEN (or APIFY_API_TOKEN) in Vercel.'
-        : 'Add APIFY_API_TOKEN or SCRAPINGBEE_API_KEY in Vercel Environment Variables for automated extraction.';
+        ? 'Add APIFY_API_TOKEN (or FACEBOOK_PAGE_ID + FACEBOOK_PAGE_ACCESS_TOKEN) in Vercel.'
+        : 'Add APIFY_API_TOKEN in Vercel Environment Variables for automated extraction.';
       return {
         reviews: [],
         adapter: 'Direct HTML',
@@ -577,7 +764,15 @@ async function fetchPlatformReviews(
         reviews: [],
         adapter: 'Direct HTML',
         status: 'blocked',
-        message: 'Airbnb loads guest reviews dynamically via JavaScript (not in initial HTML). Add APIFY_API_TOKEN or SCRAPINGBEE_API_KEY in Vercel, or add the review manually below.',
+        message: 'Airbnb loads guest reviews dynamically via JavaScript (not in initial HTML). Add APIFY_API_TOKEN in Vercel, or add the review manually below.',
+      };
+    }
+    if (platform === 'google') {
+      return {
+        reviews: [],
+        adapter: 'Direct HTML',
+        status: 'blocked',
+        message: 'Google Maps loads guest reviews dynamically via JavaScript. Add APIFY_API_TOKEN in Vercel for automated sync.',
       };
     }
     return {
@@ -629,23 +824,44 @@ export async function syncAllReviews(options: ReviewSyncOptions = {}): Promise<{
 
     const timestamp = now().toISOString();
     const syncDate = manilaDate(now());
-    const fetchedByPlatform = await Promise.all(
+    const settledByPlatform = await Promise.allSettled(
       SYNC_PLATFORMS.map(async platform => ({
         platform,
         result: await fetchPlatformReviews(platform, sources[platform], env, fetcher, customFeed),
       })),
     );
+    const fetchedByPlatform = settledByPlatform.map((entry, idx) => {
+      const platform = SYNC_PLATFORMS[idx];
+      if (entry.status === 'fulfilled') return entry.value;
+      const reason = entry.reason instanceof Error ? entry.reason.message : 'Unexpected sync failure';
+      return {
+        platform,
+        result: {
+          reviews: [] as ExtractedReview[],
+          adapter: env.APIFY_API_TOKEN?.trim() ? 'Apify' : 'Sync',
+          status: 'error' as const,
+          message: `${PLATFORM_META[platform].label} sync failed (${reason}).`,
+        },
+      };
+    });
 
     const { raw: rawReviews, list: existing } = await readReviews();
     const seenExternalIds = new Set<string>(existing.map(r => r.externalId).filter((v): v is string => Boolean(v)));
     const seenFingerprints = new Set<string>(existing.map(r => reviewFingerprint(r.source, r.name, r.text)));
+    const seenTextFingerprints = new Set<string>(
+      existing.map(r => reviewTextFingerprint(r.source, r.text)).filter((v): v is string => Boolean(v)),
+    );
     const added: ReviewRecord[] = [];
+    let totalPublished = 0;
+    let totalDrafts = 0;
     const nextPlatforms: Partial<Record<SyncPlatform, ReviewSyncPlatformStatus>> = {};
 
     for (const { platform, result } of fetchedByPlatform) {
       const meta = PLATFORM_META[platform];
       const prev = prevState.platforms?.[platform];
       let importedCount = 0;
+      let publishedCount = 0;
+      let draftCount = 0;
 
       for (const item of result.reviews) {
         if (existing.length + added.length >= MAX_REVIEW_RECORDS) break;
@@ -654,11 +870,19 @@ export async function syncAllReviews(options: ReviewSyncOptions = {}): Promise<{
         const name = cleanHtmlText(item.name || `${meta.label} Guest`).slice(0, 100) || `${meta.label} Guest`;
         const externalId = item.externalId ? item.externalId.slice(0, 160) : undefined;
         const fp = reviewFingerprint(meta.source, name, text);
-        if ((externalId && seenExternalIds.has(externalId)) || seenFingerprints.has(fp)) continue;
+        const textFp = reviewTextFingerprint(meta.source, text);
+        if (
+          (externalId && seenExternalIds.has(externalId))
+          || seenFingerprints.has(fp)
+          || (textFp && seenTextFingerprints.has(textFp))
+        ) continue;
 
         const { rating, scale } = normalizeRating(item.rating, item.scale ?? meta.defaultScale, meta.defaultScale);
+        const autoPublish = shouldAutoPublishRating(rating, scale);
         const date = parseReviewDate(item.date, now());
-        const validatedLink = validatePlatformUrl(platform, item.url || sources[platform]) || sources[platform] || '';
+        const itemLink = validatePlatformUrl(platform, item.url || '') || '';
+        const sourceLink = sources[platform] || '';
+        const validatedLink = (itemLink && itemLink.length <= 400 ? itemLink : sourceLink.length <= 400 ? sourceLink : '');
 
         const record: ReviewRecord = {
           id: randomUUID(),
@@ -671,9 +895,11 @@ export async function syncAllReviews(options: ReviewSyncOptions = {}): Promise<{
           scale,
           url: validatedLink,
           featured: false,
-          status: 'Published',
-          approved: true,
-          notes: `Synced automatically from ${meta.label} on ${syncDate} via ${result.adapter}.`,
+          status: autoPublish ? 'Published' : 'Draft',
+          approved: autoPublish,
+          notes: autoPublish
+            ? `Synced automatically from ${meta.label} on ${syncDate} via ${result.adapter}.`
+            : `Synced as draft from ${meta.label} on ${syncDate} via ${result.adapter} (${rating === null ? 'unrated' : `${rating}/${scale} — below 4-star auto-publish threshold`}).`,
           alt: '',
           cropX: 50,
           cropY: 50,
@@ -681,10 +907,21 @@ export async function syncAllReviews(options: ReviewSyncOptions = {}): Promise<{
         };
         if (externalId) seenExternalIds.add(externalId);
         seenFingerprints.add(fp);
+        if (textFp) seenTextFingerprints.add(textFp);
         added.push(record);
         importedCount++;
+        if (autoPublish) {
+          publishedCount++;
+          totalPublished++;
+        } else {
+          draftCount++;
+          totalDrafts++;
+        }
       }
 
+      const breakdown = draftCount > 0
+        ? ` (${publishedCount} published, ${draftCount} draft; checked ${result.reviews.length})`
+        : ` (checked ${result.reviews.length})`;
       nextPlatforms[platform] = {
         platform,
         source: meta.source,
@@ -696,8 +933,10 @@ export async function syncAllReviews(options: ReviewSyncOptions = {}): Promise<{
         lastSuccess: result.status === 'ok' ? timestamp : (prev?.lastSuccess ?? null),
         fetchedCount: result.reviews.length,
         importedCount,
+        publishedCount,
+        draftCount,
         message: importedCount > 0
-          ? `Imported ${importedCount} new review${importedCount === 1 ? '' : 's'} (checked ${result.reviews.length}).`
+          ? `Imported ${importedCount} new review${importedCount === 1 ? '' : 's'}${breakdown}.`
           : result.message,
       };
     }
@@ -718,6 +957,8 @@ export async function syncAllReviews(options: ReviewSyncOptions = {}): Promise<{
     const nextState: StoredSyncState = {
       lastSyncedAt: timestamp,
       totalImported: added.length,
+      publishedCount: totalPublished,
+      draftCount: totalDrafts,
       platforms: nextPlatforms,
     };
     await command(['SET', SYNC_STATE_KEY, JSON.stringify(nextState)]);
@@ -726,6 +967,8 @@ export async function syncAllReviews(options: ReviewSyncOptions = {}): Promise<{
       lastSyncedAt: timestamp,
       busy: false,
       totalImported: added.length,
+      publishedCount: totalPublished,
+      draftCount: totalDrafts,
       sources,
       platforms: buildDefaultPlatformStatuses(sources, nextState),
       configuredAdapters: adapterFlags(env),
@@ -742,10 +985,24 @@ export function createReviewSyncHandler(options: ReviewSyncOptions = {}) {
   const now = options.now ?? (() => new Date());
   return async (req: ApiRequest, res: ApiResponse): Promise<void> => {
     setHeaders(res);
-    if (req.method !== 'GET' && req.method !== 'POST') {
-      res.setHeader('Allow', 'GET, POST');
-      res.status(405).json({ error: 'Method not allowed.' });
-      return;
+    const cronOnly = req.query?.cron === '1';
+
+    if (cronOnly) {
+      if (req.method !== 'GET') {
+        res.setHeader('Allow', 'GET');
+        res.status(405).json({ error: 'Method not allowed.' });
+        return;
+      }
+      if (!cronAuthorized(req, env)) {
+        res.status(401).json({ error: 'Unauthorized.' });
+        return;
+      }
+    } else {
+      if (req.method !== 'GET' && req.method !== 'POST') {
+        res.setHeader('Allow', 'GET, POST');
+        res.status(405).json({ error: 'Method not allowed.' });
+        return;
+      }
     }
 
     const isCron = req.method === 'GET' && cronAuthorized(req, env);

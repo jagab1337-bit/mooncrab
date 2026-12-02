@@ -1,6 +1,6 @@
-export const REVIEW_SOURCES = ['Airbnb', 'Booking.com', 'Agoda', 'Facebook', 'Google', 'WhatsApp', 'Direct', 'Other'] as const;
+export const REVIEW_SOURCES = ['Airbnb', 'Google', 'Booking.com', 'Agoda', 'Facebook', 'Tripadvisor', 'Trip.com', 'Traveloka', 'WhatsApp', 'Direct', 'Other'] as const;
 export const REVIEW_STATUSES = ['Draft', 'Published', 'Hidden', 'Archived'] as const;
-export const SYNC_PLATFORMS = ['airbnb', 'booking', 'agoda', 'facebook'] as const;
+export const SYNC_PLATFORMS = ['airbnb', 'google', 'booking', 'facebook', 'agoda', 'tripadvisor', 'tripcom', 'traveloka'] as const;
 export const MAX_REVIEW_IMAGE_BYTES = 2 * 1024 * 1024;
 
 export type ReviewSource = typeof REVIEW_SOURCES[number];
@@ -48,6 +48,8 @@ export type ReviewSyncPlatformStatus = {
   lastSuccess: string | null;
   fetchedCount: number;
   importedCount: number;
+  publishedCount?: number;
+  draftCount?: number;
   message: string;
 };
 
@@ -55,6 +57,8 @@ export type ReviewSyncSummary = {
   lastSyncedAt: string | null;
   busy: boolean;
   totalImported: number;
+  publishedCount?: number;
+  draftCount?: number;
   sources: ReviewSyncSources;
   platforms: ReviewSyncPlatformStatus[];
   configuredAdapters: {
@@ -68,9 +72,13 @@ export type ReviewSyncSummary = {
 
 export const DEFAULT_REVIEW_SYNC_SOURCES: ReviewSyncSources = {
   airbnb: 'https://www.airbnb.com/rooms/1817049407925156122',
+  google: 'https://maps.app.goo.gl/RwCRdtYfqmGDei1e8',
   booking: 'https://www.booking.com/hotel/ph/moon-crab-homestay.en-gb.html',
-  agoda: 'https://www.agoda.com/moon-crab-homestay/hotel/siargao-island-ph.html',
   facebook: 'https://www.facebook.com/share/1CsWCrqdR8/?mibextid=wwXIfr',
+  agoda: 'https://www.agoda.com/moon-crab-homestay/hotel/siargao-island-ph.html',
+  tripadvisor: '',
+  tripcom: '',
+  traveloka: '',
 };
 
 export function reviewImageUrl(review: PublicReview, kind: 'thumb' | 'full'): string {

@@ -69,7 +69,10 @@ function sourceUrl(value: string, source: ReviewSource) {
     if (source === 'Booking.com' && !['booking.com','secure.booking.com'].includes(host)) return null;
     if (source === 'Agoda' && !['agoda.com','m.agoda.com'].includes(host)) return null;
     if (source === 'Facebook' && !['facebook.com','m.facebook.com','web.facebook.com','fb.com'].includes(host)) return null;
-    if (source === 'Google' && !['google.com','maps.google.com','maps.app.goo.gl','g.page','share.google'].includes(host)) return null;
+    if (source === 'Google' && !['google.com','google.com.ph','google.co.uk','google.com.au','maps.google.com','maps.app.goo.gl','goo.gl','g.page','share.google'].includes(host)) return null;
+    if (source === 'Tripadvisor' && !['tripadvisor.com','tripadvisor.com.ph','tripadvisor.co.uk','tripadvisor.com.au','tripadvisor.ca','tripadvisor.com.sg','tripadvisor.fr','tripadvisor.de','tripadvisor.es','tripadvisor.it','tripadvisor.jp'].includes(host)) return null;
+    if (source === 'Trip.com' && !['trip.com','ph.trip.com','us.trip.com','uk.trip.com','sg.trip.com','au.trip.com','m.trip.com','ctrip.com'].includes(host)) return null;
+    if (source === 'Traveloka' && !['traveloka.com','m.traveloka.com'].includes(host)) return null;
     if (source === 'WhatsApp') return null;
     return url.href;
   } catch { return null; }
