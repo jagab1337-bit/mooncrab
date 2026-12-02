@@ -136,6 +136,12 @@ export function validatePlatformUrl(platform: SyncPlatform, raw: unknown): strin
       const roomMatch = url.pathname.match(/^\/rooms\/(\d+)/);
       if (roomMatch) return `https://www.airbnb.com/rooms/${roomMatch[1]}`;
     }
+    if (platform === 'google' && /\/maps\/place\//.test(url.pathname)) {
+      for (const param of ['entry', 'g_ep', 'skid', 'coh', 'ts', 'utm_source', 'utm_medium', 'utm_campaign']) {
+        url.searchParams.delete(param);
+      }
+      return url.href;
+    }
     return url.href;
   } catch {
     return null;
@@ -376,6 +382,7 @@ export function mapApifyItems(items: unknown[], platform: SyncPlatform): Extract
       item.guestName,
       item.reviewerName,
       item.reviewerDisplayName,
+      platform === 'google' ? item.name : undefined,
       item.userName,
       item.userNickName,
       item.authorName,
@@ -386,13 +393,13 @@ export function mapApifyItems(items: unknown[], platform: SyncPlatform): Extract
       user?.name,
       user?.username,
       item.username,
-      platform === 'google' ? item.name : undefined,
     ) || 'Guest';
 
     const pos = firstNonEmptyString(item.likedText, item.Liked, item.positive, item.pros);
     const neg = firstNonEmptyString(item.dislikedText, item.Disliked, item.negative, item.cons);
     const likedCombined = [pos, neg].filter(Boolean).join('\n\n');
-    const titleFallback = firstNonEmptyString(item.reviewTitle, item.title);
+    // Note: compass/google-maps-reviews-scraper uses `title` for the business/place name, never review text.
+    const titleFallback = platform === 'google' ? '' : firstNonEmptyString(item.reviewTitle, item.title);
     const text = firstNonEmptyString(
       item.comments,
       item.localizedText,
@@ -453,7 +460,6 @@ export function buildApifyActorInput(platform: SyncPlatform, targetUrl: string):
         startUrls: [{ url: targetUrl }],
         maxReviews: max,
         reviewsSort: 'newest',
-        reviewsOrigin: 'google',
         personalData: true,
       };
     case 'booking':
@@ -476,21 +482,31 @@ async function resolveGoogleMapsUrl(targetUrl: string, fetcher: typeof fetch): P
     const parsed = new URL(targetUrl);
     const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
     if (host !== 'maps.app.goo.gl' && host !== 'goo.gl') return targetUrl;
-    const response = await fetcher(targetUrl, {
-      method: 'HEAD',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(5_000),
-    });
-    const location = response.headers.get('location');
-    if (!location) return targetUrl;
-    const resolved = validatePlatformUrl('google', location);
-    return resolved || targetUrl;
+    for (const method of ['HEAD', 'GET'] as const) {
+      const response = await fetcher(targetUrl, {
+        method,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(5_000),
+      });
+      await response.body?.cancel().catch(() => {});
+      const location = response.headers.get('location');
+      if (location) {
+        const resolved = validatePlatformUrl('google', location);
+        if (resolved) return resolved;
+      }
+    }
+    return targetUrl;
   } catch {
     return targetUrl;
   }
 }
 
-async function fetchViaApify(platform: SyncPlatform, targetUrl: string, env: Environment, fetcher: typeof fetch): Promise<ExtractedReview[]> {
+async function fetchViaApify(
+  platform: SyncPlatform,
+  targetUrl: string,
+  env: Environment,
+  fetcher: typeof fetch,
+): Promise<{ reviews: ExtractedReview[]; rawCount: number }> {
   const token = env.APIFY_API_TOKEN?.trim();
   if (!token) throw new Error('apify_unconfigured');
   const actorEnvKey = `APIFY_${platform.toUpperCase()}_ACTOR`;
@@ -503,17 +519,22 @@ async function fetchViaApify(platform: SyncPlatform, targetUrl: string, env: Env
     body: JSON.stringify(buildApifyActorInput(platform, actorTargetUrl)),
     signal: AbortSignal.timeout(50_000),
   });
-  if (!response.ok) throw new Error(`apify_http_${response.status}`);
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    const suffix = detail && detail.length < 120 ? `: ${detail.replace(/\s+/g, ' ').trim()}` : '';
+    throw new Error(`apify_http_${response.status}${suffix}`);
+  }
   const items = await response.json();
-  if (!Array.isArray(items)) return [];
+  if (!Array.isArray(items)) throw new Error('apify_invalid_dataset');
   const mapped = mapApifyItems(items, platform);
-  if (mapped.length === 0 && items.length === 1 && items[0] && typeof items[0] === 'object') {
-    const first = items[0] as Record<string, unknown>;
-    if (typeof first.error === 'string' && !/no[_\s-]?reviews/i.test(first.error)) {
-      throw new Error(`apify_actor_${first.error.slice(0, 60)}`);
+  if (mapped.length === 0 && items.length > 0) {
+    const first = items[0] && typeof items[0] === 'object' ? items[0] as Record<string, unknown> : null;
+    const actorError = first && (typeof first.error === 'string' ? first.error : typeof first.errorDescription === 'string' ? first.errorDescription : '');
+    if (actorError && !/no[_\s-]?reviews/i.test(actorError)) {
+      throw new Error(`apify_actor_${actorError.slice(0, 80)}`);
     }
   }
-  return mapped;
+  return { reviews: mapped, rawCount: items.length };
 }
 
 async function fetchViaFacebookGraph(env: Environment, fetcher: typeof fetch): Promise<ExtractedReview[]> {
@@ -606,6 +627,8 @@ async function fetchCustomFeed(env: Environment, fetcher: typeof fetch): Promise
   return grouped;
 }
 
+const LEGACY_GOOGLE_SHORTLINK_RE = /^https:\/\/maps\.app\.goo\.gl\/RwCRdtYfqmGDei1e8\/?$/i;
+
 export async function loadSyncSources(command: RedisCommand, env: Environment): Promise<ReviewSyncSources> {
   const defaults: ReviewSyncSources = { ...DEFAULT_REVIEW_SYNC_SOURCES };
   for (const platform of SYNC_PLATFORMS) {
@@ -617,11 +640,28 @@ export async function loadSyncSources(command: RedisCommand, env: Environment): 
   if (typeof raw !== 'string') return defaults;
   try {
     const parsed = JSON.parse(raw) as Partial<Record<SyncPlatform, string>>;
+    let backfilled = false;
     for (const platform of SYNC_PLATFORMS) {
-      if (typeof parsed[platform] === 'string') {
-        const validated = validatePlatformUrl(platform, parsed[platform]);
+      const storedVal = parsed[platform];
+      if (typeof storedVal === 'string') {
+        const trimmed = storedVal.trim();
+        if (!trimmed) {
+          // Backfill missing/blank default listing URLs (e.g. Google Maps added after initial save).
+          if (defaults[platform]) backfilled = true;
+          continue;
+        }
+        if (platform === 'google' && LEGACY_GOOGLE_SHORTLINK_RE.test(trimmed)) {
+          backfilled = true;
+          continue;
+        }
+        const validated = validatePlatformUrl(platform, trimmed);
         if (validated !== null) defaults[platform] = validated;
+      } else if (defaults[platform]) {
+        backfilled = true;
       }
+    }
+    if (backfilled) {
+      await command(['SET', SYNC_CONFIG_KEY, JSON.stringify(defaults)]).catch(() => {});
     }
   } catch { /* keep defaults */ }
   return defaults;
@@ -710,7 +750,23 @@ async function fetchPlatformReviews(
   // 3. Apify structured review scraper if configured
   if (env.APIFY_API_TOKEN?.trim()) {
     try {
-      const rows = await fetchViaApify(platform, targetUrl, env, fetcher);
+      const { reviews: rows, rawCount } = await fetchViaApify(platform, targetUrl, env, fetcher);
+      if (rawCount === 0) {
+        return {
+          reviews: [],
+          adapter: 'Apify',
+          status: 'error',
+          message: `Apify returned 0 items for ${meta.label}. Verify the listing URL or inspect the actor run in Apify Console.`,
+        };
+      }
+      if (rows.length === 0) {
+        return {
+          reviews: [],
+          adapter: 'Apify',
+          status: 'ok',
+          message: `Checked ${rawCount} item${rawCount === 1 ? '' : 's'} via Apify (no written review text to import).`,
+        };
+      }
       return { reviews: rows, adapter: 'Apify', status: 'ok', message: `Checked ${rows.length} review${rows.length === 1 ? '' : 's'} via Apify.` };
     } catch (error) {
       return { reviews: [], adapter: 'Apify', status: 'error', message: error instanceof Error ? `Apify sync failed (${error.message}).` : 'Apify sync failed.' };

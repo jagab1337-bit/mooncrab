@@ -194,7 +194,7 @@ test('three-column testimonials enforce identical card anatomy, equal height, li
   await expect(page.locator('#reviews .review-dots')).toBeHidden();
 });
 
-test('4+ reviews activate adaptive horizontal snap-scroll carousel with arrows and pagination dots', async ({ page }) => {
+test('4+ reviews activate adaptive horizontal snap-scroll carousel with looping arrows and pagination dots', async ({ page }) => {
   const mockReviews = [
     { id: '11111111-1111-4111-8111-111111111111', name: 'Maxxine', source: 'Airbnb', date: '2026-11-30', rating: 5, scale: 5, featured: true, url: '', text: 'Spacious, clean, and well-maintained stay.', alt: '', cropX: 50, cropY: 50 },
     { id: '22222222-2222-4222-8222-222222222222', name: 'Nikki', source: 'Airbnb', date: '', rating: 5, scale: 5, featured: false, url: 'https://www.airbnb.com/rooms/1817049407925156122', text: 'Had a wonderful stay! Kile was incredibly accommodating.', alt: '', cropX: 50, cropY: 50 },
@@ -210,13 +210,69 @@ test('4+ reviews activate adaptive horizontal snap-scroll carousel with arrows a
   await expect(reviews.locator('.review-card')).toHaveCount(4);
   await expect(reviews.getByText('Camille')).toBeAttached();
   await expect(reviews.locator('.review-navigation')).toBeVisible();
+  const prevBtn = reviews.getByRole('button', { name: 'Previous review' });
+  const nextBtn = reviews.getByRole('button', { name: 'Next review' });
   const dots = reviews.locator('.review-dot');
   await expect(dots).toHaveCount(2);
+  await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
+  await expect(prevBtn).toBeEnabled();
+  await expect(nextBtn).toBeEnabled();
+
+  // Previous on first stop wraps to last stop; Next on last stop wraps back to first stop.
+  await prevBtn.click();
+  await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
+  await nextBtn.click();
   await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
 
   await dots.nth(1).click();
   await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
-  await expect(reviews.getByRole('button', { name: 'Previous review' })).toBeEnabled();
+  await expect(prevBtn).toBeEnabled();
+});
+
+test('reviews carousel auto-plays every 5.5s, pauses on hover or Read more, and disables auto-play for reduced motion', async ({ page }) => {
+  const fixedTime = new Date('2026-12-02T12:00:00Z');
+  await page.clock.install({ time: fixedTime });
+  await page.clock.pauseAt(fixedTime);
+  const longText = 'Had a wonderful stay! The place was clean and comfortable. Kile was incredibly accommodating and communication was excellent from booking until check-out.\n\nYou can tell the host put thought and effort into making guests feel welcome. Definitely a great place to stay in General Luna and I cannot wait to be back for another surf trip!';
+  const mockReviews = [
+    { id: '11111111-1111-4111-8111-111111111111', name: 'Maxxine', source: 'Airbnb', date: '2026-11-30', rating: 5, scale: 5, featured: true, url: '', text: longText, alt: '', cropX: 50, cropY: 50 },
+    { id: '22222222-2222-4222-8222-222222222222', name: 'Nikki', source: 'Airbnb', date: '', rating: 5, scale: 5, featured: false, url: '', text: 'Warm hospitality and peaceful mornings.', alt: '', cropX: 50, cropY: 50 },
+    { id: '33333333-3333-4333-8333-333333333333', name: 'Micah', source: 'Google', date: '2026-11-19', rating: 5, scale: 5, featured: false, url: '', text: 'Clean, cozy, and comfortable.', alt: '', cropX: 50, cropY: 50 },
+    { id: '44444444-4444-4444-8444-444444444444', name: 'Camille', source: 'Booking.com', date: '2026-12-01', rating: 9.6, scale: 10, featured: false, url: '', text: 'Super peaceful corner of General Luna, loved every morning here!', alt: '', cropX: 50, cropY: 50 },
+  ];
+  await page.route('**/api/config?reviews=1', route => route.fulfill({ json: { reviews: mockReviews } }));
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/');
+
+  const reviews = page.locator('#reviews');
+  await reviews.scrollIntoViewIfNeeded();
+  const dots = reviews.locator('.review-dot');
+  await expect(dots).toHaveCount(2);
+  await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
+
+  // Auto-advances after ~5.5s and loops back to dot 0 after another ~5.5s.
+  await page.clock.runFor(6100);
+  await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
+  await page.clock.runFor(6100);
+  await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
+
+  // Clicking "Read more" pauses auto-play.
+  await reviews.locator('.review-card').first().getByRole('button', { name: 'Read more' }).click();
+  await expect(reviews.locator('.review-card').first().getByRole('button', { name: 'Show less' })).toBeVisible();
+  await page.clock.runFor(7000);
+  await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
+
+  // Collapsing and moving pointer/focus away resumes auto-play.
+  await reviews.locator('.review-card').first().getByRole('button', { name: 'Show less' }).click();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(6100);
+  await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
+
+  // Reduced motion disables auto-play.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.runFor(10000);
+  await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
 });
 
 test('compact contact card sits in the sidebar on /booking and /pickup without bookings@ email', async ({ page }) => {

@@ -26,9 +26,14 @@
   align-items: stretch;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   padding-bottom: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .review-track { scroll-behavior: auto; }
+  .review-navigation button, .review-dot, .review-card { transition: none; }
 }
 .review-track::-webkit-scrollbar { display: none; }
 .review-track-single {

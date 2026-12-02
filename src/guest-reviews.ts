@@ -102,10 +102,17 @@ export function mountGuestReviews(): void {
   const nav = section.querySelector<HTMLElement>('.review-navigation')!;
   const dots = section.querySelector<HTMLElement>('[data-review-dots]')!;
   const buttons = [...nav.querySelectorAll('button')];
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const AUTOPLAY_INTERVAL_MS = 5500;
   let version: string | undefined;
   let pending = false;
   let track: HTMLElement | undefined;
   let renderedStops = 0;
+  let hovered = false;
+  let focused = false;
+  let dragging = false;
+  let inView = !('IntersectionObserver' in window);
+  let autoPlayTimer: number | undefined;
 
   const getTrackMetrics = () => {
     if (!track) return null;
@@ -119,6 +126,55 @@ export function mountGuestReviews(): void {
       ? Math.min(totalCards, Math.max(2, Math.round(maxScroll / step) + 1))
       : 1;
     return { step, maxScroll, stops };
+  };
+
+  const activeStopIndex = (metrics: NonNullable<ReturnType<typeof getTrackMetrics>>): number => {
+    if (!track || metrics.stops <= 1) return 0;
+    return track.scrollLeft >= metrics.maxScroll - 2
+      ? metrics.stops - 1
+      : Math.min(metrics.stops - 1, Math.max(0, Math.round(track.scrollLeft / metrics.step)));
+  };
+
+  const hasExpandedReview = () => Boolean(results.querySelector('.review-body.is-expanded'));
+
+  const canAutoPlay = () => {
+    const metrics = getTrackMetrics();
+    return Boolean(
+      track && metrics && metrics.maxScroll > 2 && metrics.stops > 1
+      && inView && !motion.matches && !document.hidden
+      && !hovered && !focused && !dragging && !hasExpandedReview()
+    );
+  };
+
+  const stopAutoPlay = () => {
+    if (autoPlayTimer !== undefined) {
+      window.clearTimeout(autoPlayTimer);
+      autoPlayTimer = undefined;
+    }
+  };
+
+  const scrollToStop = (stopIndex: number) => {
+    const metrics = getTrackMetrics();
+    if (!track || !metrics || metrics.stops <= 1) return;
+    const wrapped = ((stopIndex % metrics.stops) + metrics.stops) % metrics.stops;
+    const targetLeft = wrapped === metrics.stops - 1 ? metrics.maxScroll : Math.min(metrics.maxScroll, wrapped * metrics.step);
+    track.scrollTo({
+      left: targetLeft,
+      behavior: motion.matches ? 'instant' : 'smooth',
+    });
+  };
+
+  const scheduleAutoPlay = (delay = AUTOPLAY_INTERVAL_MS) => {
+    stopAutoPlay();
+    if (!canAutoPlay()) return;
+    autoPlayTimer = window.setTimeout(() => {
+      autoPlayTimer = undefined;
+      if (!canAutoPlay()) return;
+      const metrics = getTrackMetrics();
+      if (!metrics || metrics.stops <= 1) return;
+      scrollToStop(activeStopIndex(metrics) + 1);
+      scheduleAutoPlay(AUTOPLAY_INTERVAL_MS);
+    }, delay);
   };
 
   const syncClamps = () => {
@@ -146,16 +202,14 @@ export function mountGuestReviews(): void {
       }
       return;
     }
-    const { step, maxScroll, stops } = metrics;
+    const { stops } = metrics;
     if (renderedStops !== stops) {
       dots.innerHTML = Array.from({ length: stops }, (_, i) =>
         `<button type="button" class="review-dot" data-review-dot="${i}" aria-label="View review position ${i + 1} of ${stops}"></button>`
       ).join('');
       renderedStops = stops;
     }
-    const active = track.scrollLeft >= maxScroll - 2
-      ? stops - 1
-      : Math.min(stops - 1, Math.max(0, Math.round(track.scrollLeft / step)));
+    const active = activeStopIndex(metrics);
     dots.querySelectorAll<HTMLButtonElement>('.review-dot').forEach((dot, i) => {
       const isCurrent = i === active;
       dot.classList.toggle('is-active', isCurrent);
@@ -167,17 +221,27 @@ export function mountGuestReviews(): void {
 
   const syncControls = () => {
     const metrics = getTrackMetrics();
-    const scrollable = Boolean(track && metrics && metrics.maxScroll > 2);
+    const scrollable = Boolean(track && metrics && metrics.maxScroll > 2 && metrics.stops > 1);
     nav.hidden = !scrollable;
     syncClamps();
     syncDots(metrics);
-    if (!track) return;
-    buttons[0].disabled = track.scrollLeft <= 2;
-    buttons[1].disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+    buttons[0].disabled = !scrollable;
+    buttons[1].disabled = !scrollable;
+    if (!canAutoPlay()) stopAutoPlay();
+    else if (autoPlayTimer === undefined) scheduleAutoPlay(AUTOPLAY_INTERVAL_MS);
   };
 
   const observer = new ResizeObserver(syncControls);
   observer.observe(results);
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(entries => {
+      const visible = entries.some(entry => entry.isIntersecting);
+      if (visible === inView) return;
+      inView = visible;
+      if (inView) scheduleAutoPlay(AUTOPLAY_INTERVAL_MS);
+      else stopAutoPlay();
+    }, { threshold: 0.15 }).observe(section);
+  }
 
   const updateLabels = () => {
     translateReviewLabels(section);
@@ -202,6 +266,8 @@ export function mountGuestReviews(): void {
     const expanded = body.classList.toggle('is-expanded');
     trigger.setAttribute('aria-expanded', String(expanded));
     trigger.innerHTML = reviewLabelMarkup(expanded ? 'showLess' : 'readMore');
+    if (hasExpandedReview()) stopAutoPlay();
+    else scheduleAutoPlay(AUTOPLAY_INTERVAL_MS);
   });
 
   async function refresh() {
@@ -245,10 +311,8 @@ export function mountGuestReviews(): void {
     const button = (event.target as Element).closest<HTMLButtonElement>('button[data-review-step]');
     const metrics = getTrackMetrics();
     if (!track || !metrics || !button) return;
-    track.scrollBy({
-      left: Number(button.dataset.reviewStep) * metrics.step,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
+    scrollToStop(activeStopIndex(metrics) + Number(button.dataset.reviewStep));
+    scheduleAutoPlay(AUTOPLAY_INTERVAL_MS);
   });
 
   dots.addEventListener('click', event => {
@@ -257,11 +321,30 @@ export function mountGuestReviews(): void {
     if (!track || !metrics || !dot) return;
     const index = Number(dot.dataset.reviewDot);
     if (!Number.isFinite(index)) return;
-    const targetLeft = index === metrics.stops - 1 ? metrics.maxScroll : Math.min(metrics.maxScroll, index * metrics.step);
-    track.scrollTo({
-      left: targetLeft,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
+    scrollToStop(index);
+    scheduleAutoPlay(AUTOPLAY_INTERVAL_MS);
+  });
+
+  section.addEventListener('pointerenter', () => { hovered = true; stopAutoPlay(); });
+  section.addEventListener('pointerleave', () => { hovered = false; scheduleAutoPlay(AUTOPLAY_INTERVAL_MS); });
+  section.addEventListener('focusin', () => { focused = true; stopAutoPlay(); });
+  section.addEventListener('focusout', () => {
+    focused = section.matches(':focus-within');
+    if (!focused) scheduleAutoPlay(AUTOPLAY_INTERVAL_MS);
+  });
+  results.addEventListener('pointerdown', () => { dragging = true; stopAutoPlay(); }, { passive: true });
+  results.addEventListener('touchstart', () => { dragging = true; stopAutoPlay(); }, { passive: true });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    scheduleAutoPlay(AUTOPLAY_INTERVAL_MS);
+  };
+  window.addEventListener('pointerup', endDrag, { passive: true });
+  window.addEventListener('pointercancel', endDrag, { passive: true });
+  window.addEventListener('touchend', endDrag, { passive: true });
+  motion.addEventListener('change', () => {
+    if (motion.matches) stopAutoPlay();
+    else scheduleAutoPlay(AUTOPLAY_INTERVAL_MS);
   });
 
   const refreshDates = () => {
@@ -276,7 +359,10 @@ export function mountGuestReviews(): void {
 
   document.addEventListener('mooncrab-language-change', () => { updateLabels(); refreshDates(); requestAnimationFrame(syncControls); });
   document.addEventListener('mooncrab-translation-applied', () => { requestAnimationFrame(syncControls); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopAutoPlay();
+    else { void refresh(); scheduleAutoPlay(AUTOPLAY_INTERVAL_MS); }
+  });
   window.addEventListener('focus', () => void refresh());
   window.setInterval(() => void refresh(), 60_000);
   updateLabels();

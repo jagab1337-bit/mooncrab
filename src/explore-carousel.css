@@ -31,7 +31,10 @@
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   scroll-snap-align: start;
   scroll-snap-stop: always;
+  transition: opacity 420ms ease;
 }
+.island-carousel-slide[aria-hidden="true"] { opacity: 0.78; }
+.island-carousel-slide[aria-hidden="false"] { opacity: 1; }
 .island-carousel-photo {
   min-width: 0; min-height: 0; position: relative; overflow: hidden;
   background: var(--surface-muted);
@@ -141,5 +144,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .island-carousel-track, .island-carousel-thumbnails { scroll-behavior: auto; }
-  .island-carousel-photo img, .island-carousel-thumbnail, .island-carousel-arrows button { transition: none; }
+  .island-carousel-slide, .island-carousel-photo img, .island-carousel-thumbnail, .island-carousel-arrows button { transition: none; }
 }

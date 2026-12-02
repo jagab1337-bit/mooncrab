@@ -72,7 +72,7 @@ export type ReviewSyncSummary = {
 
 export const DEFAULT_REVIEW_SYNC_SOURCES: ReviewSyncSources = {
   airbnb: 'https://www.airbnb.com/rooms/1817049407925156122',
-  google: 'https://maps.app.goo.gl/RwCRdtYfqmGDei1e8',
+  google: 'https://www.google.com/maps/place/MoonCrab+Siargao/@9.7925151,126.1501362,17z/data=!3m1!4b1!4m9!3m8!1s0x3303f700036addbd:0x51c744aae965327f!5m2!4m1!1i2!8m2!3d9.7925151!4d126.1527111!16s%2Fg%2F11nc451k1v',
   booking: 'https://www.booking.com/hotel/ph/moon-crab-homestay.en-gb.html',
   facebook: 'https://www.facebook.com/share/1CsWCrqdR8/?mibextid=wwXIfr',
   agoda: 'https://www.agoda.com/moon-crab-homestay/hotel/siargao-island-ph.html',

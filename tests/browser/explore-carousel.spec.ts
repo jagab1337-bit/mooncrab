@@ -18,7 +18,7 @@ async function expectDestination(page: Page, index: number): Promise<void> {
   }, index)).toBeLessThan(2);
 }
 
-test('homepage carousel arrows, photo thumbnails and keyboard controls open the corresponding guide', async ({ page }) => {
+test('homepage carousel arrows, photo thumbnails and keyboard controls loop cleanly and open the corresponding guide', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
   const root = carousel(page);
@@ -26,8 +26,18 @@ test('homepage carousel arrows, photo thumbnails and keyboard controls open the 
   await expect(root).toHaveAttribute('aria-roledescription', 'carousel');
   await expect(root.locator('.island-carousel-slide')).toHaveCount(8);
   await expectDestination(page, 0);
-  await expect(root.getByRole('button', { name: 'Previous destination', exact: true })).toBeDisabled();
-  await root.getByRole('button', { name: 'Next destination', exact: true }).click();
+  const prevBtn = root.getByRole('button', { name: 'Previous destination', exact: true });
+  const nextBtn = root.getByRole('button', { name: 'Next destination', exact: true });
+  await expect(prevBtn).toBeEnabled();
+  await expect(nextBtn).toBeEnabled();
+
+  // Clicking Previous on 01 / 08 wraps to 08 / 08, and Next on 08 / 08 wraps to 01 / 08.
+  await prevBtn.click();
+  await expectDestination(page, 7);
+  await nextBtn.click();
+  await expectDestination(page, 0);
+
+  await nextBtn.click();
   await expectDestination(page, 1);
   await thumbnail(page, 4).click();
   await expectDestination(page, 4);
@@ -36,16 +46,53 @@ test('homepage carousel arrows, photo thumbnails and keyboard controls open the 
   await track.focus();
   await page.keyboard.press('Home');
   await expectDestination(page, 0);
+  await page.keyboard.press('ArrowLeft');
+  await expectDestination(page, 7);
+  await page.keyboard.press('ArrowRight');
+  await expectDestination(page, 0);
   await page.keyboard.press('ArrowRight');
   await expectDestination(page, 1);
-  await page.keyboard.press('ArrowLeft');
-  await expectDestination(page, 0);
   await page.keyboard.press('End');
   await expectDestination(page, 7);
-  await expect(root.getByRole('button', { name: 'Next destination', exact: true })).toBeDisabled();
+  await expect(nextBtn).toBeEnabled();
   await root.locator('.island-carousel-slide').nth(7).getByRole('link', { name: /discover this place/i }).click();
   await expect(page).toHaveURL('/explore-siargao/general-luna');
   await expect(page.getByRole('heading', { name: 'General Luna', exact: true, level: 1 })).toBeVisible();
+});
+
+test('explore carousel auto-plays every 5s, loops 08 -> 01, pauses on hover/manual click, and respects reduced motion', async ({ page }) => {
+  const fixedTime = new Date('2026-12-02T12:00:00Z');
+  await page.clock.install({ time: fixedTime });
+  await page.clock.pauseAt(fixedTime);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  const root = carousel(page);
+  await root.scrollIntoViewIfNeeded();
+  await expectDestination(page, 0);
+
+  // Auto-advances after ~5s.
+  await page.clock.runFor(5100);
+  await expectDestination(page, 1);
+
+  // Hovering pauses auto-play.
+  await root.hover();
+  await page.clock.runFor(6500);
+  await expectDestination(page, 1);
+
+  // Moving pointer away resumes auto-play.
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(5200);
+  await expectDestination(page, 2);
+
+  // Selecting slide 08 / 08 manually pauses gently before resuming and wrapping back to 01 / 08.
+  await thumbnail(page, 7).click();
+  await expectDestination(page, 7);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(5100);
+  await expectDestination(page, 7);
+  await page.clock.runFor(3100);
+  await expectDestination(page, 0);
 });
 
 test.describe('phone carousel', () => {
@@ -67,12 +114,19 @@ test.describe('phone carousel', () => {
   });
 });
 
-test('reduced-motion navigation remains aligned after the viewport changes', async ({ page }) => {
+test('reduced-motion navigation remains aligned and disables auto-play', async ({ page }) => {
+  const fixedTime = new Date('2026-12-02T12:00:00Z');
+  await page.clock.install({ time: fixedTime });
+  await page.clock.pauseAt(fixedTime);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 768, height: 1000 });
   await page.goto('/');
-  const track = carousel(page).locator('.island-carousel-track');
+  const root = carousel(page);
+  await root.scrollIntoViewIfNeeded();
+  const track = root.locator('.island-carousel-track');
   await expect(track).toHaveCSS('scroll-behavior', 'auto');
+  await page.clock.runFor(11000);
+  await expectDestination(page, 0);
   await track.focus();
   await page.keyboard.press('ArrowRight');
   await expectDestination(page, 1);

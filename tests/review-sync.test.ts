@@ -4,6 +4,7 @@ import {
   buildApifyActorInput,
   createReviewSyncHandler,
   extractReviewsFromHtml,
+  loadSyncSources,
   mapApifyItems,
   MAX_APIFY_REVIEWS_PER_PLATFORM,
   shouldAutoPublishRating,
@@ -13,7 +14,7 @@ import { createReviewHandler, initialReview } from '../server/reviews.ts';
 import { createTranslateHandler } from '../server/translate.ts';
 import { reviewHeaders, reviewResponse, reviewStorage } from './review-fixtures.ts';
 import type { ApiRequest } from '../server/availability.ts';
-import type { ReviewRecord, ReviewSyncSummary } from '../shared/reviews.ts';
+import { DEFAULT_REVIEW_SYNC_SOURCES, type ReviewRecord, type ReviewSyncSummary } from '../shared/reviews.ts';
 
 function fakeRes() {
   const r = reviewResponse();
@@ -124,12 +125,6 @@ test('Apify sync calls configured actors capped at 20, skips unconfigured platfo
     env,
     fetcher: async (input, init) => {
       const url = String(input);
-      if (url.includes('maps.app.goo.gl')) {
-        return new Response(null, {
-          status: 302,
-          headers: { location: 'https://www.google.com/maps/place/MoonCrab+Siargao/@9.7925151,126.1527111,17z' },
-        });
-      }
       assert.ok(url.startsWith('https://api.apify.com/v2/acts/'), `Unexpected non-Apify URL: ${url}`);
       const parsed = new URL(url);
       assert.equal(parsed.searchParams.get('limit'), String(MAX_APIFY_REVIEWS_PER_PLATFORM));
@@ -170,19 +165,25 @@ test('Apify sync calls configured actors capped at 20, skips unconfigured platfo
       if (actor === 'compass~google-maps-reviews-scraper') {
         assert.equal(body.maxReviews, 20);
         assert.equal(body.reviewsSort, 'newest');
-        assert.deepEqual(body.startUrls, [{ url: 'https://www.google.com/maps/place/MoonCrab+Siargao/@9.7925151,126.1527111,17z' }]);
+        assert.equal(body.personalData, true);
+        assert.deepEqual(body.startUrls, [{ url: DEFAULT_REVIEW_SYNC_SOURCES.google }]);
         return new Response(JSON.stringify([
           {
             reviewId: 'gm-101',
+            title: 'MoonCrab Siargao',
             name: 'Daniel Reyes',
             text: 'Super peaceful stay close to General Luna cafes.',
+            textTranslated: null,
             stars: 4,
             publishedAtDate: '2026-11-29T08:00:00.000Z',
+            reviewUrl: 'https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1sgm-101',
           },
           {
             reviewId: 'gm-102',
+            title: 'MoonCrab Siargao',
             name: 'Star Only Guest',
             text: null,
+            textTranslated: null,
             stars: 5,
             publishedAtDate: '2026-11-29T08:00:00.000Z',
           },
@@ -351,6 +352,8 @@ test('Apify parallel sync isolates per-platform failures via Promise.allSettled 
   const { sync } = res.body as { sync: ReviewSyncSummary };
 
   assert.equal(sync.totalImported, 3);
+  assert.equal(sync.platforms.find(p => p.platform === 'airbnb')?.status, 'error');
+  assert.match(sync.platforms.find(p => p.platform === 'airbnb')?.message ?? '', /returned 0 items/i);
   assert.equal(sync.platforms.find(p => p.platform === 'booking')?.status, 'error');
   assert.match(sync.platforms.find(p => p.platform === 'booking')?.message ?? '', /apify_http_502/);
   assert.equal(sync.platforms.find(p => p.platform === 'facebook')?.status, 'error');
@@ -359,6 +362,62 @@ test('Apify parallel sync isolates per-platform failures via Promise.allSettled 
   assert.equal(sync.platforms.find(p => p.platform === 'tripadvisor')?.importedCount, 1);
   assert.equal(sync.platforms.find(p => p.platform === 'tripcom')?.importedCount, 1);
   assert.equal(sync.platforms.find(p => p.platform === 'traveloka')?.importedCount, 1);
+});
+
+test('loadSyncSources backfills missing, blank, or legacy shortlink google URLs from Redis and preserves canonical URL', async () => {
+  const { options, values } = reviewStorage();
+  const cmd = options.command!;
+
+  // Case 1: Redis saved prior to Google Maps support (no `google` key)
+  values.set('mooncrab:reviews:sync-config:v1', JSON.stringify({
+    airbnb: 'https://www.airbnb.com/rooms/1817049407925156122',
+    booking: 'https://www.booking.com/hotel/ph/moon-crab-homestay.en-gb.html',
+  }));
+  const backfilledMissing = await loadSyncSources(cmd, options.env ?? {});
+  assert.equal(backfilledMissing.google, DEFAULT_REVIEW_SYNC_SOURCES.google);
+
+  // Case 2: Redis has blank `google: ""`
+  values.set('mooncrab:reviews:sync-config:v1', JSON.stringify({
+    airbnb: 'https://www.airbnb.com/rooms/1817049407925156122',
+    google: '',
+  }));
+  const backfilledBlank = await loadSyncSources(cmd, options.env ?? {});
+  assert.equal(backfilledBlank.google, DEFAULT_REVIEW_SYNC_SOURCES.google);
+
+  // Case 3: Redis has legacy shortlink `https://maps.app.goo.gl/RwCRdtYfqmGDei1e8`
+  values.set('mooncrab:reviews:sync-config:v1', JSON.stringify({
+    google: 'https://maps.app.goo.gl/RwCRdtYfqmGDei1e8',
+  }));
+  const upgradedShortlink = await loadSyncSources(cmd, options.env ?? {});
+  assert.equal(upgradedShortlink.google, DEFAULT_REVIEW_SYNC_SOURCES.google);
+
+  // Google Maps mapping ignores `title` (place name) when text/textTranslated are empty, and prefers textTranslated if text is null.
+  const mappedGoogle = mapApifyItems([
+    {
+      reviewId: 'gm-trans',
+      title: 'MoonCrab Siargao',
+      name: 'Kenji',
+      text: null,
+      textTranslated: 'Peaceful place near General Luna.',
+      stars: 5,
+      publishedAtDate: '2026-11-30T09:00:00Z',
+      reviewUrl: 'https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1sgm-trans',
+    },
+    {
+      reviewId: 'gm-notext',
+      title: 'MoonCrab Siargao',
+      name: 'Silent Rater',
+      text: null,
+      textTranslated: null,
+      stars: 5,
+    },
+  ], 'google');
+  assert.equal(mappedGoogle.length, 1);
+  assert.equal(mappedGoogle[0].name, 'Kenji');
+  assert.equal(mappedGoogle[0].text, 'Peaceful place near General Luna.');
+  assert.equal(mappedGoogle[0].externalId, 'google:gm-trans');
+  assert.equal(mappedGoogle[0].rating, 5);
+  assert.equal(mappedGoogle[0].url, 'https://www.google.com/maps/reviews/data=!4m8!14m7!1m6!2m5!1sgm-trans');
 });
 
 test('mapApifyItems enforces 20-review cap and shouldAutoPublishRating enforces 4-star threshold across 5- and 10-point scales', () => {
@@ -420,13 +479,17 @@ test('review sync config updates persist validated URLs and reject arbitrary hos
   assert.equal(okRes.code, 200);
   const body = okRes.body as { sync: { sources: Record<string, string> } };
   assert.equal(body.sync.sources.airbnb, 'https://www.airbnb.com/rooms/1817049407925156122');
-  assert.equal(body.sync.sources.google, 'https://maps.app.goo.gl/RwCRdtYfqmGDei1e8');
+  assert.equal(body.sync.sources.google, DEFAULT_REVIEW_SYNC_SOURCES.google);
   assert.equal(body.sync.sources.agoda, 'https://www.agoda.com/moon-crab-homestay-kasag/hotel/siargao-island-ph.html');
   assert.equal(body.sync.sources.tripadvisor, 'https://www.tripadvisor.com/Hotel_Review-g676684-d123-Reviews-Moon_Crab.html');
   assert.equal(body.sync.sources.tripcom, 'https://www.trip.com/hotels/detail-123/moon-crab/');
   assert.equal(body.sync.sources.traveloka, 'https://www.traveloka.com/en-ph/hotel/philippines/moon-crab-123');
   assert.equal(validatePlatformUrl('booking', 'http://booking.com/hotel/ph/x'), null);
   assert.equal(validatePlatformUrl('tripadvisor', 'https://evil.invalid/tripadvisor'), null);
+  assert.equal(
+    validatePlatformUrl('google', 'https://www.google.com/maps/place/MoonCrab+Siargao/@9.79,126.15,17z?entry=tts&g_ep=abc&skid=123'),
+    'https://www.google.com/maps/place/MoonCrab+Siargao/@9.79,126.15,17z',
+  );
 });
 
 test('HTML review extraction handles Agoda embedded payloads cleanly', () => {
