@@ -18,11 +18,11 @@ test('pickup pricing calculates standard ₱3,000/day and guest ₱2,700/day rat
   assert.equal(guest.longTermNegotiable, false);
 });
 
-test('pickup pricing flags rentals over 2 weeks (15+ days) as negotiable', () => {
-  assert.equal(calculatePickupPricing(14, false).longTermNegotiable, false);
-  const fifteen = calculatePickupPricing(15, true);
-  assert.equal(fifteen.longTermNegotiable, true);
-  assert.equal(fifteen.totalPhp, 15 * 2700);
+test('pickup pricing flags rentals over 1 week (8+ days) as negotiable', () => {
+  assert.equal(calculatePickupPricing(7, false).longTermNegotiable, false);
+  const eight = calculatePickupPricing(8, true);
+  assert.equal(eight.longTermNegotiable, true);
+  assert.equal(eight.totalPhp, 8 * 2700);
 });
 
 test('pickup pricing rejects out-of-bounds day counts', () => {

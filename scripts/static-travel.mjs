@@ -25,7 +25,7 @@ function pageMetadata(title, description, route) {
 await fs.writeFile('dist/booking.html', pageMetadata(bookingTitle, bookingDescription, '/booking'));
 await fs.writeFile('dist/pickup.html', pageMetadata(
   'Rent the Red Mitsubishi Strada Pickup | Moon Crab Siargao',
-  'Check live availability and book the red 2023 Mitsubishi Strada GLS self-drive pickup in Siargao. ₱3,000/day standard, ₱2,700/day for Mooncrab guests, negotiable over 2 weeks.',
+  'Check live availability and book the red 2023 Mitsubishi Strada GLS self-drive pickup in Siargao. ₱3,000/day standard, ₱2,700/day for Moon Crab guests, negotiable over 1 week.',
   '/pickup',
 ));
 await fs.writeFile('dist/houserules.html', pageMetadata(

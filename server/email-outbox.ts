@@ -14,6 +14,7 @@ export const EMAIL_JOB_PREFIX = 'mooncrab:email-job:';
 export const EMAIL_OUTBOX_INDEX = 'mooncrab:email-outbox';
 export const EMAIL_PENDING_KEY = 'mooncrab:email-pending';
 export const BOOKING_RECORD_PREFIX = 'mooncrab:request:';
+export const PICKUP_RECORD_PREFIX = 'mooncrab:pickup:request:';
 export const NOTIFICATION_SETTINGS_KEY = 'mooncrab:notification-settings';
 const NOTIFICATION_TEST_KEY = 'mooncrab:notification-test';
 const AUTOMATION_PREFERENCES_KEY = 'mooncrab:email-workflow-preferences';
@@ -105,7 +106,7 @@ if job.status == 'sending' then
 end
 if job.status ~= 'queued' or tonumber(job.attempts) >= tonumber(ARGV[6]) then return nil end
 if job.kind == 'confirmation' or job.kind == 'decline' or job.kind == 'cancellation' or job.kind == 'guest' then
-  local current = redis.call('GET', KEYS[3])
+  local current = redis.call('GET', KEYS[3]) or (KEYS[5] and redis.call('GET', KEYS[5]) or nil)
   local booking = current and cjson.decode(current) or nil
   local invalidConfirmation = job.kind == 'confirmation' and (not booking or booking.status ~= 'confirmed')
   local invalidDecline = job.kind == 'decline' and (not booking or booking.status ~= 'declined' or booking.manual)
@@ -118,7 +119,7 @@ if job.kind == 'confirmation' or job.kind == 'decline' or job.kind == 'cancellat
     job.status = 'suppressed'; job.lastError = 'The reservation status changed before email submission.'
     if disabled then job.lastError = 'This automation was disabled before email submission.' end
     job.updatedAt = ARGV[3]
-    redis.call('SET', KEYS[1], cjson.encode(job)); if redis.call('HEXISTS', 'mooncrab:booking-archives', job.bookingId) == 0 then redis.call('EXPIREAT', KEYS[1], job.expiresAtUnix) end
+    redis.call('SET', KEYS[1], cjson.encode(job)); if redis.call('HEXISTS', 'mooncrab:booking-archives', job.bookingId) == 0 and redis.call('HEXISTS', 'mooncrab:pickup:booking-archives', job.bookingId) == 0 then redis.call('EXPIREAT', KEYS[1], job.expiresAtUnix) end
     redis.call('ZREM', KEYS[2], ARGV[1])
     return nil
   end
@@ -126,7 +127,7 @@ if job.kind == 'confirmation' or job.kind == 'decline' or job.kind == 'cancellat
 end
 job.status = 'sending'; job.attempts = job.attempts + 1; job.claimToken = ARGV[5]
 job.attemptStartedAt = tonumber(ARGV[2]); job.updatedAt = ARGV[3]
-redis.call('SET', KEYS[1], cjson.encode(job)); if redis.call('HEXISTS', 'mooncrab:booking-archives', job.bookingId) == 0 then redis.call('EXPIREAT', KEYS[1], job.expiresAtUnix) end
+redis.call('SET', KEYS[1], cjson.encode(job)); if redis.call('HEXISTS', 'mooncrab:booking-archives', job.bookingId) == 0 and redis.call('HEXISTS', 'mooncrab:pickup:booking-archives', job.bookingId) == 0 then redis.call('EXPIREAT', KEYS[1], job.expiresAtUnix) end
 return cjson.encode(job)
 `;
 
@@ -136,7 +137,7 @@ if not raw then return 0 end
 local current = cjson.decode(raw)
 if current.status ~= 'sending' or current.claimToken ~= ARGV[1] then return 0 end
 local job = cjson.decode(ARGV[2]); job.claimToken = nil
-redis.call('SET', KEYS[1], cjson.encode(job)); if redis.call('HEXISTS', 'mooncrab:booking-archives', job.bookingId) == 0 then redis.call('EXPIREAT', KEYS[1], job.expiresAtUnix) end
+redis.call('SET', KEYS[1], cjson.encode(job)); if redis.call('HEXISTS', 'mooncrab:booking-archives', job.bookingId) == 0 and redis.call('HEXISTS', 'mooncrab:pickup:booking-archives', job.bookingId) == 0 then redis.call('EXPIREAT', KEYS[1], job.expiresAtUnix) end
 redis.call('ZREM', KEYS[2], job.id)
 return 1
 `;
@@ -148,14 +149,14 @@ local job = cjson.decode(raw)
 if job.status ~= 'failed' then return 'unsafe' end
 if tonumber(job.attempts) >= tonumber(ARGV[3]) then return 'limit' end
 job.status = 'queued'; job.updatedAt = ARGV[2]; job.deliberate = true
-redis.call('SET', KEYS[1], cjson.encode(job)); if redis.call('HEXISTS', 'mooncrab:booking-archives', job.bookingId) == 0 then redis.call('EXPIREAT', KEYS[1], job.expiresAtUnix) end
+redis.call('SET', KEYS[1], cjson.encode(job)); if redis.call('HEXISTS', 'mooncrab:booking-archives', job.bookingId) == 0 and redis.call('HEXISTS', 'mooncrab:pickup:booking-archives', job.bookingId) == 0 then redis.call('EXPIREAT', KEYS[1], job.expiresAtUnix) end
 redis.call('ZADD', KEYS[2], ARGV[1], job.id)
 return 'queued'
 `;
 
 export const RESEND_CONFIRMATION_SCRIPT = `
 local raw = redis.call('GET', KEYS[1])
-local booking = redis.call('GET', KEYS[3])
+local booking = redis.call('GET', KEYS[3]) or (KEYS[4] and redis.call('GET', KEYS[4]) or nil)
 if not raw or not booking then return 'not_found' end
 local job = cjson.decode(raw)
 local status = cjson.decode(booking).status
@@ -164,7 +165,7 @@ if not eligible or job.status ~= 'accepted' or (job.delivery or 0) ~= tonumber(A
 job.status = 'queued'; job.updatedAt = ARGV[2]; job.delivery = (job.delivery or 0) + 1
 job.deliberate = true
 job.attempts = 0; job.attemptStartedAt = nil; job.lastError = nil; job.acceptedAt = nil; job.messageId = nil
-redis.call('SET', KEYS[1], cjson.encode(job)); if redis.call('HEXISTS', 'mooncrab:booking-archives', job.bookingId) == 0 then redis.call('EXPIREAT', KEYS[1], job.expiresAtUnix) end
+redis.call('SET', KEYS[1], cjson.encode(job)); if redis.call('HEXISTS', 'mooncrab:booking-archives', job.bookingId) == 0 and redis.call('HEXISTS', 'mooncrab:pickup:booking-archives', job.bookingId) == 0 then redis.call('EXPIREAT', KEYS[1], job.expiresAtUnix) end
 redis.call('ZADD', KEYS[2], ARGV[1], job.id)
 return 'queued'
 `;
@@ -260,7 +261,8 @@ async function processJob(id: string, options: EmailOptions): Promise<EmailState
   const settings = await readBusinessSettings(command);
   const started = now();
   const token = randomUUID();
-  const raw = await command(['EVAL', CLAIM_EMAIL_SCRIPT, 4, `${EMAIL_JOB_PREFIX}${id}`, EMAIL_PENDING_KEY, `${BOOKING_RECORD_PREFIX}${id.split(':')[0]}`, AUTOMATION_PREFERENCES_KEY, id, started.getTime(), started.toISOString(), CLAIM_MILLISECONDS, token, MAX_ATTEMPTS]);
+  const bookingId = id.split(':')[0];
+  const raw = await command(['EVAL', CLAIM_EMAIL_SCRIPT, 5, `${EMAIL_JOB_PREFIX}${id}`, EMAIL_PENDING_KEY, `${BOOKING_RECORD_PREFIX}${bookingId}`, AUTOMATION_PREFERENCES_KEY, `${PICKUP_RECORD_PREFIX}${bookingId}`, id, started.getTime(), started.toISOString(), CLAIM_MILLISECONDS, token, MAX_ATTEMPTS]);
   if (raw === null) return 'skipped';
   const job = safeJob(raw);
   const accepted = new Set(notification ? job.history?.filter(item => item.state === 'accepted').map(item => item.to.toLowerCase()) : []);
@@ -343,7 +345,7 @@ async function previewEmail(req: ApiRequest, command: RedisCommand) {
   if (kind === 'test') return notificationTestEmail();
   const id = req.query?.booking;
   if (id !== undefined && (typeof id !== 'string' || !JOB_ID.test(id + ':guest'))) return null;
-  const raw = id ? await command(['GET', BOOKING_RECORD_PREFIX + id]) : null;
+  const raw = id ? (await command(['GET', BOOKING_RECORD_PREFIX + id]) ?? await command(['GET', PICKUP_RECORD_PREFIX + id])) : null;
   if (id && typeof raw !== 'string') return null;
   const booking: EmailBooking = typeof raw === 'string' ? JSON.parse(raw) : {
     id: 'Preview only', name: 'Sample guest', email: 'guest@example.invalid', checkIn:'2030-01-15', checkOut:'2030-01-17',
@@ -502,7 +504,12 @@ export function createEmailOutboxHandler(options: EmailOptions = {}) {
       if (body?.action === 'send-booking' && typeof body.id === 'string' && JOB_ID.test(body.id)) {
         const [id, kind] = body.id.split(':');
         if (!emailKind(kind)) { res.status(400).json({error:'Choose a confirmation, decline, or cancellation email.'}); return; }
-        const raw = await command(['GET', BOOKING_RECORD_PREFIX + id]);
+        let recordKey = BOOKING_RECORD_PREFIX + id;
+        let raw = await command(['GET', recordKey]);
+        if (typeof raw !== 'string') {
+          recordKey = PICKUP_RECORD_PREFIX + id;
+          raw = await command(['GET', recordKey]);
+        }
         if (typeof raw !== 'string') { res.status(404).json({error:'Booking not found.'}); return; }
         const booking = JSON.parse(raw) as EmailBooking;
         const at = (options.now ?? (() => new Date()))();
@@ -511,7 +518,7 @@ export function createEmailOutboxHandler(options: EmailOptions = {}) {
         }
         const job = { ...prepareEmailJob(booking, kind, at), deliberate:true };
         if (job.expiresAtUnix <= at.getTime()/1000) { res.status(409).json({error:'The booking’s email retention period has ended.'}); return; }
-        const queued = await command(['EVAL', SUBMIT_BOOKING_EMAIL_SCRIPT, 4, BOOKING_RECORD_PREFIX + id, EMAIL_JOB_PREFIX + body.id,
+        const queued = await command(['EVAL', SUBMIT_BOOKING_EMAIL_SCRIPT, 4, recordKey, EMAIL_JOB_PREFIX + body.id,
           EMAIL_OUTBOX_INDEX, EMAIL_PENDING_KEY, raw, JSON.stringify(job), at.getTime(), at.toISOString()]);
         if (queued !== 'queued') { res.status(409).json({error:'Refresh the booking. Its status or email history has changed.'}); return; }
         res.status(200).json({state:await processReservationEmail(id,kind,{...options,env,command})}); return;
@@ -525,8 +532,8 @@ export function createEmailOutboxHandler(options: EmailOptions = {}) {
         const [id, kind] = body.id.split(':');
         if (!emailKind(kind)) { res.status(400).json({error:'Choose a confirmation, decline, or cancellation email.'}); return; }
         const started = (options.now ?? (() => new Date()))();
-        const result = await command(['EVAL', RESEND_CONFIRMATION_SCRIPT, 3, EMAIL_JOB_PREFIX + body.id, EMAIL_PENDING_KEY,
-          BOOKING_RECORD_PREFIX + body.id.split(':')[0], started.getTime(), started.toISOString(), body.delivery as number]);
+        const result = await command(['EVAL', RESEND_CONFIRMATION_SCRIPT, 4, EMAIL_JOB_PREFIX + body.id, EMAIL_PENDING_KEY,
+          BOOKING_RECORD_PREFIX + id, PICKUP_RECORD_PREFIX + id, started.getTime(), started.toISOString(), body.delivery as number]);
         if (result !== 'queued') { res.status(result === 'not_found' ? 404 : 409).json({ error: 'Refresh the reservation. Resend requires a previously accepted email and an eligible booking status.' }); return; }
         res.status(200).json({ state: await processReservationEmail(id,kind,{ ...options, env, command }) }); return;
       }

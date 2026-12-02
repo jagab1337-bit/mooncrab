@@ -348,7 +348,7 @@ export function createBookingRequestHandler(options: EmailOptions = {}) {
     }
     const policy = req.body as Record<string, unknown> | undefined;
     if (policy?.resource === 'pickup' || policy?.room === 'STRADA') {
-      await handlePublicPickupRequest(req, res, env, command, now());
+      await handlePublicPickupRequest(req, res, env, command, now(), { ...options, env, command, now });
       return;
     }
     if (policy?.policyAccepted !== true || policy.policyVersion !== DIRECT_POLICY.version) {

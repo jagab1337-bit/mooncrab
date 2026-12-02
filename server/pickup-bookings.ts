@@ -5,8 +5,13 @@ import {
 import type { ApiRequest, ApiResponse, RedisCommand } from './availability.ts';
 import { normalizePhone, readBusinessSettings } from './business-settings.ts';
 import { stayNights } from './booking-requests.ts';
+import {
+  CLAIM_MILLISECONDS, EMAIL_JOB_PREFIX, EMAIL_OUTBOX_INDEX, EMAIL_PENDING_KEY, ENQUEUE_EMAIL_JOB_LUA,
+  prepareBookingEmailJobs, prepareEmailJob, processBookingEmails, processConfirmationEmail, processReservationEmail,
+} from './email-outbox.ts';
 import type { EmailOptions } from './email-outbox.ts';
-import { DIRECT_POLICY, externalSource, MANUAL_SOURCES, readStoredPayment, validPayment } from '../shared/booking-terms.ts';
+import type { EmailBooking } from './email-templates.ts';
+import { DIRECT_POLICY, externalSource, hasRecordedDirectPolicy, MANUAL_SOURCES, readStoredPayment, validPayment } from '../shared/booking-terms.ts';
 import type { BookingAgreement, BookingPayment } from '../shared/booking-terms.ts';
 import { calculatePickupPricing, PICKUP_RATES } from '../shared/pickup-pricing.ts';
 import type { PickupPricingSnapshot, PickupRateTier } from '../shared/pickup-pricing.ts';
@@ -123,7 +128,17 @@ function safePickupRecord(value: unknown): PickupBookingRequest {
   };
 }
 
-const CREATE_PICKUP_REQUEST_SCRIPT = `
+function toPickupEmailBooking(record: PickupBookingRequest): EmailBooking {
+  return {
+    ...record,
+    resource: 'pickup',
+    room: 'STRADA',
+    days: record.days,
+    pricing: { ...record.pricing, nights: record.days },
+  };
+}
+
+const CREATE_PICKUP_REQUEST_SCRIPT = `${ENQUEUE_EMAIL_JOB_LUA}
 if redis.call('GET', KEYS[1]) ~= '1' then return {'unavailable'} end
 local previous = redis.call('GET', KEYS[4])
 if previous then
@@ -145,6 +160,12 @@ redis.call('EXPIREAT', KEYS[5], ARGV[7])
 redis.call('ZADD', KEYS[6], ARGV[3], ARGV[5])
 redis.call('SET', KEYS[4], cjson.encode({id=ARGV[5], digest=ARGV[4]}))
 redis.call('EXPIREAT', KEYS[4], ARGV[7])
+if ARGV[8] and ARGV[8] ~= '' then
+  local jobs = cjson.decode(ARGV[8])
+  for _, job in ipairs(jobs) do
+    enqueueEmail(job, '${EMAIL_JOB_PREFIX}', KEYS[9], KEYS[10], ARGV[3])
+  end
+end
 return {'created', ARGV[5], ARGV[1]}
 `;
 
@@ -206,7 +227,7 @@ end
 return #ids
 `;
 
-const CREATE_MANUAL_PICKUP_SCRIPT = `
+const CREATE_MANUAL_PICKUP_SCRIPT = `${ENQUEUE_EMAIL_JOB_LUA}
 local previous = redis.call('GET', KEYS[1])
 if previous then
   if cjson.decode(previous).manualDigest == ARGV[2] then return {'duplicate', previous} end
@@ -226,10 +247,13 @@ if record.status == 'confirmed' and #dates > 0 then
 end
 redis.call('SET', KEYS[1], ARGV[1])
 redis.call('ZADD', KEYS[5], ARGV[4], record.id)
+if ARGV[5] and ARGV[5] ~= '' then
+  enqueueEmail(cjson.decode(ARGV[5]), '${EMAIL_JOB_PREFIX}', KEYS[7], KEYS[8], ARGV[4])
+end
 return {'created', ARGV[1]}
 `;
 
-const ACTION_PICKUP_SCRIPT = `
+const ACTION_PICKUP_SCRIPT = `${ENQUEUE_EMAIL_JOB_LUA}
 local raw = redis.call('GET', KEYS[1])
 if not raw then return {'not_found'} end
 local record = cjson.decode(raw)
@@ -239,6 +263,16 @@ if action == 'payment' then
   record.payment = cjson.decode(ARGV[5])
 elseif action == 'cancel' then
   if record.status ~= 'confirmed' then return {'already_actioned'} end
+  local jobRaw = KEYS[8] and redis.call('GET', KEYS[8]) or nil
+  if jobRaw then
+    local job = cjson.decode(jobRaw)
+    if job.status == 'sending' and tonumber(job.attemptStartedAt or 0) + tonumber(ARGV[12]) >= tonumber(ARGV[11]) then return {'email_sending'} end
+    if job.status == 'queued' then
+      job.status = 'suppressed'; job.updatedAt = ARGV[3]; job.lastError = 'The reservation was cancelled before sending.'
+      redis.call('SET', KEYS[8], cjson.encode(job)); if redis.call('HEXISTS', '${PICKUP_BOOKING_ARCHIVES}', job.bookingId) == 0 then redis.call('EXPIREAT', KEYS[8], job.expiresAtUnix) end
+      redis.call('ZREM', KEYS[7], job.id)
+    end
+  end
   local dates = cjson.decode(ARGV[2])
   for _, date in ipairs(dates) do
     if not record.blockedFrom or date >= record.blockedFrom then
@@ -307,6 +341,9 @@ redis.call('SET', KEYS[1], updated)
 if not record.manual and redis.call('HEXISTS', '${PICKUP_BOOKING_ARCHIVES}', record.id) == 0 then
   redis.call('EXPIREAT', KEYS[1], ARGV[4])
 end
+if ARGV[10] and ARGV[10] ~= '' then
+  enqueueEmail(cjson.decode(ARGV[10]), '${EMAIL_JOB_PREFIX}', KEYS[6], KEYS[7], ARGV[11])
+end
 return {'updated', updated}
 `;
 
@@ -316,6 +353,7 @@ export async function handlePublicPickupRequest(
   env: Record<string, string | undefined>,
   command: RedisCommand,
   currentTime: Date,
+  emailOptions: EmailOptions = { env, command, now: () => currentTime },
 ): Promise<void> {
   const body = req.body as Record<string, unknown> | undefined;
   if (!body || body.policyAccepted !== true || body.policyVersion !== DIRECT_POLICY.version) {
@@ -373,18 +411,24 @@ export async function handlePublicPickupRequest(
     const ip = typeof forwarded === 'string' ? forwarded.split(',')[0].trim().slice(0, 100) : '';
     const hour = Math.floor(currentTime.getTime() / 3_600_000);
     const digest = hash(JSON.stringify({ ...record, id: undefined, createdAt: undefined, updatedAt: undefined, pricing: undefined, locale: undefined, agreement: DIRECT_POLICY.version }));
+    const emailJobs = JSON.stringify(prepareBookingEmailJobs(toPickupEmailBooking(record), currentTime));
     const result = resultArray(await command([
-      'EVAL', CREATE_PICKUP_REQUEST_SCRIPT, 8,
+      'EVAL', CREATE_PICKUP_REQUEST_SCRIPT, 10,
       keys.initialized, keys.blocked, keys.confirmed,
       `${PICKUP_IDEMPOTENCY_PREFIX}${idempotencyKey.toLowerCase()}`, `${PICKUP_REQUEST_PREFIX}${id}`, PICKUP_REQUEST_INDEX,
       `mooncrab:pickup:rate:email:${hour}:${hash(email)}`,
       `mooncrab:pickup:rate:ip:${hour}:${hash(ip)}`,
-      JSON.stringify(record), JSON.stringify(days), currentTime.getTime(), digest, id, ip ? '1' : '0', requestExpiry(checkOut),
+      EMAIL_OUTBOX_INDEX, EMAIL_PENDING_KEY,
+      JSON.stringify(record), JSON.stringify(days), currentTime.getTime(), digest, id, ip ? '1' : '0', requestExpiry(checkOut), emailJobs,
     ]));
     switch (result[0]) {
       case 'created':
       case 'duplicate': {
         const saved = safePickupRecord(result[2]);
+        if (result[0] === 'created') {
+          // Queue persistence is atomic with the pickup request. SMTP failures never roll it back.
+          try { await processBookingEmails(saved.id, emailOptions); } catch { /* Retry through the durable outbox. */ }
+        }
         res.status(result[0] === 'created' ? 201 : 200).json({
           id: result[1],
           status: saved.status,
@@ -521,16 +565,25 @@ export async function handleAdminPickupRequests(
         ...(phone ? { phone, whatsapp: body.whatsapp === true } : {}),
         ...(accepted ? { agreement: { version: DIRECT_POLICY.version, acceptedAt: timestamp, recordedBy: 'host' } } : {}),
       };
-      const manualDigest = createHash('sha256').update(JSON.stringify({ ...record, createdAt: undefined, updatedAt: undefined, agreement: record.agreement?.version })).digest('hex');
+      const sendEmail = body.sendEmail === true;
+      if (sendEmail && (status !== 'confirmed' || !email || !accepted || checkIn < range.today)) {
+        res.status(400).json({ error: 'To send a confirmation, choose a current or upcoming direct rental, provide the renter email, and record their policy agreement.' });
+        return;
+      }
+      const manualDigest = createHash('sha256').update(JSON.stringify({ ...record, createdAt: undefined, updatedAt: undefined, agreement: record.agreement?.version, sendEmail })).digest('hex');
+      const manualEmailJob = sendEmail ? JSON.stringify(prepareEmailJob(toPickupEmailBooking({ ...record, status: 'confirmed' }), 'confirmation', at)) : '';
       const result = resultArray(await command([
-        'EVAL', CREATE_MANUAL_PICKUP_SCRIPT, 6,
+        'EVAL', CREATE_MANUAL_PICKUP_SCRIPT, 8,
         `${PICKUP_REQUEST_PREFIX}${record.id}`, keys.blocked, keys.confirmed, keys.initialized, PICKUP_REQUEST_INDEX, keys.confirmedSources,
-        JSON.stringify({ ...record, manualDigest, blockedFrom: range.today }), manualDigest, JSON.stringify(activeDays), at.getTime(),
+        EMAIL_OUTBOX_INDEX, EMAIL_PENDING_KEY,
+        JSON.stringify({ ...record, manualDigest, blockedFrom: range.today }), manualDigest, JSON.stringify(activeDays), at.getTime(), manualEmailJob,
       ]));
       if (result[0] === 'conflict') { res.status(409).json({ error: 'These pickup dates overlap an existing blocked or confirmed rental.' }); return; }
       if (result[0] === 'idempotency_conflict') { res.status(409).json({ error: 'This entry has already been used. Refresh bookings before adding another.' }); return; }
       if (result[0] !== 'created' && result[0] !== 'duplicate') { unavailable(res); return; }
-      res.status(result[0] === 'created' ? 201 : 200).json({ request: safePickupRecord(result[1]) });
+      const saved = safePickupRecord(result[1]);
+      const confirmationEmail = sendEmail && result[0] === 'created' ? await processConfirmationEmail(saved.id, options) : undefined;
+      res.status(result[0] === 'created' ? 201 : 200).json({ request: saved, ...(confirmationEmail ? { confirmationEmail } : {}) });
       return;
     }
 
@@ -604,18 +657,46 @@ export async function handleAdminPickupRequests(
       };
     }
 
+    const provider = externalSource(record.source);
+    const sendEmail = body.action === 'confirm' && !provider && (!record.manual || body.sendEmail === true) && EMAIL.test(record.email);
+    const declineEmail = body.action === 'decline' && !record.manual && EMAIL.test(record.email);
+    const cancellationEmail = body.action === 'cancel' && record.status === 'confirmed' && !provider && EMAIL.test(record.email);
+    if (sendEmail && record.manual && !hasRecordedDirectPolicy(record.agreement?.version)) {
+      res.status(400).json({ error: 'A valid renter email and, for manual entries, a recorded direct-booking policy agreement are required.' });
+      return;
+    }
+    const emailJob = sendEmail
+      ? JSON.stringify(prepareEmailJob(toPickupEmailBooking({ ...record, status: 'confirmed', payment }), 'confirmation', at))
+      : declineEmail
+        ? JSON.stringify(prepareEmailJob(toPickupEmailBooking({ ...record, status: 'declined', declineReason }), 'decline', at))
+        : cancellationEmail
+          ? JSON.stringify(prepareEmailJob(toPickupEmailBooking({ ...record, status: 'cancelled' }), 'cancellation', at))
+          : '';
+
     const expectedUpdatedAt = typeof body.expectedUpdatedAt === 'string' ? body.expectedUpdatedAt : record.updatedAt;
     const result = resultArray(await command([
-      'EVAL', ACTION_PICKUP_SCRIPT, 5,
+      'EVAL', ACTION_PICKUP_SCRIPT, 8,
       key, keys.blocked, keys.confirmed, keys.initialized, keys.confirmedSources,
+      EMAIL_OUTBOX_INDEX, EMAIL_PENDING_KEY, `${EMAIL_JOB_PREFIX}${record.id}:confirmation`,
       body.action, JSON.stringify(actionDays), at.toISOString(), requestExpiry(editPatch ? String(editPatch.checkOut) : record.checkOut),
       JSON.stringify(payment ?? null), expectedUpdatedAt, declineReason,
       JSON.stringify(editPatch), JSON.stringify(oldDays),
+      emailJob, at.getTime(), CLAIM_MILLISECONDS,
     ]));
     switch (result[0]) {
-      case 'updated':
-        res.status(200).json({ request: safePickupRecord(result[1]) });
+      case 'updated': {
+        const saved = safePickupRecord(result[1]);
+        const confirmationEmail = sendEmail ? await processConfirmationEmail(saved.id, options) : undefined;
+        const declineSubmission = declineEmail ? await processReservationEmail(saved.id, 'decline', options) : undefined;
+        const cancellationSubmission = cancellationEmail ? await processReservationEmail(saved.id, 'cancellation', options) : undefined;
+        res.status(200).json({
+          request: saved,
+          ...(sendEmail ? { confirmationEmail } : {}),
+          ...(declineEmail ? { declineEmail: declineSubmission } : {}),
+          ...(cancellationEmail ? { cancellationEmail: cancellationSubmission } : {}),
+        });
         return;
+      }
       case 'not_found':
         res.status(404).json({ error: 'Pickup booking not found.' });
         return;
@@ -624,6 +705,9 @@ export async function handleAdminPickupRequests(
         return;
       case 'already_actioned':
         res.status(409).json({ error: 'This pickup booking was already updated. Refresh the list.' });
+        return;
+      case 'email_sending':
+        res.status(409).json({ error: 'The confirmation email is currently being submitted. Refresh after the attempt finishes before cancelling.' });
         return;
       default:
         unavailable(res);

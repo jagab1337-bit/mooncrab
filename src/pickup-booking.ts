@@ -21,7 +21,7 @@ const dateLabel = (value: string) =>
     .format(new Date(`${value}T00:00:00Z`));
 
 export function renderPickupBooking(app: HTMLElement): void {
-  document.title = 'Reserve the Red Pickup — 2023 Mitsubishi Strada GLS | Mooncrab Siargao';
+  document.title = 'Reserve the Red Pickup — 2023 Mitsubishi Strada GLS | Moon Crab Siargao';
   app.innerHTML = `${header()}<main id="main" class="booking-main pickup-booking-main wrap">
     <div class="booking-heading">
       <div><p class="eyebrow">SELF-DRIVE ISLAND PICKUP · SIARGAO</p><h1>Your island ride,<br><em>your own pace.</em></h1></div>
@@ -50,16 +50,16 @@ export function renderPickupBooking(app: HTMLElement): void {
           </ul>
           <div class="published-rates">
             <div><strong>₱3,000</strong><small>per day · standard</small></div>
-            <div><strong>₱2,700</strong><small>per day · Mooncrab guests</small></div>
-            <div><strong>Negotiable</strong><small>more than 2 weeks</small></div>
+            <div><strong>₱2,700</strong><small>per day · Moon Crab guests</small></div>
+            <div><strong>Negotiable</strong><small>more than 1 week</small></div>
           </div>
           <div class="monthly-inclusions">
-            <strong>Long-term rentals (over 2 weeks)</strong>
-            Renting for more than 2 weeks? Rates are negotiable—message us for a custom long-term deal.
+            <strong>Long-term rentals (over 1 week)</strong>
+            Renting for more than 1 week? Rates are negotiable—message us for a custom long-term deal.
           </div>
           <div class="rate-note">
-            <strong>Staying at Mooncrab?</strong>
-            <p>Mooncrab Hostel guests enjoy an exclusive rate of ₱2,700 per day. Guest booking verification applies upon confirmation.</p>
+            <strong>Staying at Moon Crab?</strong>
+            <p>Moon Crab Hostel guests enjoy an exclusive rate of ₱2,700 per day. Guest booking verification applies upon confirmation.</p>
           </div>
           <div class="deposit-note">
             <span class="eyebrow">RESERVING YOUR DATES</span>
@@ -109,7 +109,7 @@ export function renderPickupBooking(app: HTMLElement): void {
           <label class="pickup-guest-toggle" for="pickup-guest-rate">
             <input type="checkbox" id="pickup-guest-rate" name="isMooncrabGuest">
             <span>
-              <strong>I am a Mooncrab Hostel guest — apply ₱2,700/day guest rate</strong>
+              <strong>I am a Moon Crab Hostel guest — apply ₱2,700/day guest rate</strong>
               <small>Standard rate is ₱3,000/day. Guest booking verification applies when confirming your reservation.</small>
             </span>
           </label>
@@ -120,7 +120,7 @@ export function renderPickupBooking(app: HTMLElement): void {
           ${phoneFields()}
           <label>A note for your host <span class="optional">(optional)</span><textarea name="message" maxlength="1000" rows="3" placeholder="Pickup time, KASAG booking reference if staying with us, or long-term rental questions…"></textarea></label>
           <div class="estimate-persistent" aria-live="polite"></div>
-          <label class="consent"><input type="checkbox" name="consent" required><span>I agree to share these details with Mooncrab to respond to my pickup rental request.</span></label>
+          <label class="consent"><input type="checkbox" name="consent" required><span>I agree to share these details with Moon Crab to respond to my pickup rental request.</span></label>
           <section class="booking-policy" aria-labelledby="booking-policy-title">
             <h3 id="booking-policy-title"><span data-i18n="policy">Booking &amp; Cancellation Policy</span></h3>
             <p><span data-policy-copy>${DIRECT_POLICY.deposit} ${DIRECT_POLICY.cancellation}</span> Reservations are subject to Moon Crab’s confirmation.</p>
@@ -181,10 +181,10 @@ export function renderPickupBooking(app: HTMLElement): void {
 
   function renderPricingMarkup(pricing: PickupPricingSnapshot): string {
     const rateLabel = pricing.isMooncrabGuest
-      ? 'Mooncrab Guest Rate · ₱2,700/day'
+      ? 'Moon Crab Guest Rate · ₱2,700/day'
       : 'Standard Rate · ₱3,000/day';
     const longTermBanner = pricing.longTermNegotiable
-      ? `<div class="pickup-longterm-banner"><strong>LONG-TERM RATE QUALIFIED · 2+ WEEKS</strong>You selected ${pricing.days} days (over 2 weeks), so you qualify for a negotiable long-term rate. Submit your request and message us for a custom deal.</div>`
+      ? `<div class="pickup-longterm-banner"><strong>LONG-TERM RATE QUALIFIED · 1+ WEEK</strong>You selected ${pricing.days} days (over 1 week), so you qualify for a negotiable long-term rate. Submit your request and message us for a custom deal.</div>`
       : '';
     return `<span class="pickup-rate-pill">${rateLabel}</span>
       <p class="eyebrow">YOUR STRADA PICKUP RENTAL</p>
@@ -195,8 +195,8 @@ export function renderPickupBooking(app: HTMLElement): void {
       <p class="estimate-total"><span>Estimated total · ${pricing.days} ${pricing.days === 1 ? 'day' : 'days'}</span><strong>${pricing.longTermNegotiable ? `${formatPhp(pricing.totalPhp)} (Negotiable)` : formatPhp(pricing.totalPhp)}</strong></p>
       <p class="estimate-deposit">Required 50% deposit after agreement: <b>${formatPhp(pricing.depositPhp)}</b></p>
       ${longTermBanner}
-      <p class="pickup-longterm-note">Renting for more than 2 weeks? Rates are negotiable—message us for a custom long-term deal.</p>
-      <small>${pricing.isMooncrabGuest ? 'Mooncrab guest booking verification applies upon confirmation.' : 'Standard self-drive rate. Switch on the Mooncrab guest toggle above if staying with us.'}</small>`;
+      <p class="pickup-longterm-note">Renting for more than 1 week? Rates are negotiable—message us for a custom long-term deal.</p>
+      <small>${pricing.isMooncrabGuest ? 'Moon Crab guest booking verification applies upon confirmation.' : 'Standard self-drive rate. Switch on the Moon Crab guest toggle above if staying with us.'}</small>`;
   }
 
   function updateSummary(): void {
@@ -204,13 +204,13 @@ export function renderPickupBooking(app: HTMLElement): void {
     $('#check-out').textContent = checkOut ? dateLabel(checkOut) : 'Choose a date';
     const days = checkIn && checkOut ? Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86400000) : 0;
     $('#stay-length').textContent = days
-      ? `${days} ${days === 1 ? 'day' : 'days'} with the Red Strada Pickup${days > PICKUP_RATES.longTermThresholdDays ? ' · Qualifies for negotiable 2+ week rate' : ''}.`
+      ? `${days} ${days === 1 ? 'day' : 'days'} with the Red Strada Pickup${days > PICKUP_RATES.longTermThresholdDays ? ' · Qualifies for negotiable 1+ week rate' : ''}.`
       : 'Minimum 1 day, up to 90 days per request. Dates are in Philippine time.';
 
     if (!checkIn || !checkOut || days < PICKUP_RATES.minimumDays || days > PICKUP_RATES.maxDays) {
       persistent.innerHTML = `<p class="eyebrow">RENTAL ESTIMATE</p>
         <p>${checkIn && !checkOut ? 'Choose your return date to see your estimated rental total.' : 'Choose your pickup and return dates above to see your live estimate.'}</p>
-        <p class="pickup-longterm-note">Renting for more than 2 weeks? Rates are negotiable—message us for a custom long-term deal.</p>`;
+        <p class="pickup-longterm-note">Renting for more than 1 week? Rates are negotiable—message us for a custom long-term deal.</p>`;
       popup.hidden = true;
       submit.disabled = true;
       translatePage();
@@ -360,9 +360,9 @@ export function renderPickupBooking(app: HTMLElement): void {
     renterPhone: string,
   ): void {
     const first = renterName.trim().split(/\s+/)[0] || 'there';
-    const rateText = data.isMooncrabGuest ? 'Mooncrab Guest Rate (₱2,700/day)' : 'Standard Rate (₱3,000/day)';
+    const rateText = data.isMooncrabGuest ? 'Moon Crab Guest Rate (₱2,700/day)' : 'Standard Rate (₱3,000/day)';
     const totalText = data.longTermNegotiable
-      ? `Negotiable — 2+ weeks (est. ${formatPhp(data.pricing.totalPhp)})`
+      ? `Negotiable — 1+ week (est. ${formatPhp(data.pricing.totalPhp)})`
       : formatPhp(data.pricing.totalPhp);
     const message = `Hi Moon Crab! I’m ${first}. I’d like to reserve the 2023 Mitsubishi Strada GLS pickup from ${data.checkIn} to ${data.checkOut} (${data.days} ${data.days === 1 ? 'day' : 'days'}). Rate: ${rateText}. Total: ${totalText}. Contact: ${renterEmail} · ${renterPhone}. Reference: ${data.id}.`;
     const whatsapp = new URL(contacts.whatsappUrl);
@@ -382,7 +382,7 @@ export function renderPickupBooking(app: HTMLElement): void {
         <p>${data.days} ${data.days === 1 ? 'day' : 'days'} · ${escapeHtml(rateText)}</p>
         <strong>Estimated total: ${escapeHtml(totalText)}</strong>
       </div>
-      <p class="request-dialog-pending">${data.longTermNegotiable ? 'Since your rental is over 2 weeks, message us on WhatsApp for a custom long-term rate.' : 'Your pickup is not yet reserved. A 50% deposit is required after we confirm availability.'}</p>
+      <p class="request-dialog-pending">${data.longTermNegotiable ? 'Since your rental is over 1 week, message us on WhatsApp for a custom long-term rate.' : 'Your pickup is not yet reserved. A 50% deposit is required after we confirm availability.'}</p>
       <a class="button" href="${escapeHtml(whatsapp.href)}" target="_blank" rel="noopener noreferrer">Chat With Us on WhatsApp ${externalArrow}</a>
       <small>${escapeHtml(contacts.phone)}</small>
       <p class="request-dialog-reference">Request reference: ${escapeHtml(data.id)}</p>`;
@@ -462,7 +462,7 @@ export function renderPickupBooking(app: HTMLElement): void {
       } else if (typeof data.id === 'string' && data.status === 'pending' && data.pricing) {
         showPickupSuccess(data, renterName, renterEmail, phone);
         result.classList.add('status-success');
-        result.textContent = `Your pickup request is with Mooncrab. Chat with us on WhatsApp to confirm availability. Reference: ${data.id}.`;
+        result.textContent = `Your pickup request is with Moon Crab. Chat with us on WhatsApp to confirm availability. Reference: ${data.id}.`;
         form.reset();
         checkIn = '';
         checkOut = '';

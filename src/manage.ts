@@ -76,7 +76,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
   let activeResource: 'kasag' | 'pickup' = 'kasag';
   const sourceLabels:Record<Exclude<DateSource,''>,string> = {
     airbnb:'Airbnb', booking:'Booking.com', direct:'Direct booking',
-    guest:'Mooncrab guest', standard:'Standard rate', maintenance:'Maintenance',
+    guest:'Moon Crab guest', standard:'Standard rate', maintenance:'Maintenance',
   };
   const detectedSources = (key:string) => dateSources[key] ?? (confirmedDates.has(key)?['direct' as const]:[]);
   const defaultDetail = (key:string):DateDetail => ({source:detectedSources(key).length===1?detectedSources(key)[0]:'',notes:''});
@@ -156,7 +156,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
         <div class="owner-requests-heading"><h2 id="owner-requests-title">Stay requests</h2><button id="owner-refresh-requests" type="button">Refresh requests</button></div>
         <p class="owner-instructions" id="owner-requests-intro">Pending requests leave dates open. Agree the accommodation total and record any payment you’ve verified. Confirming blocks the dates and queues an official email for website reservations.</p>
         <details class="owner-manual-booking" id="owner-kasag-manual-wrap"><summary>Add manual reservation</summary><form id="owner-manual-booking">${manualBookingFields}</form></details>
-        <details class="owner-manual-booking" id="owner-pickup-manual-wrap" hidden><summary>Add manual pickup booking</summary><form id="owner-pickup-manual-booking"><div class="owner-settings-grid owner-manual-fields"><label>Renter full name<input name="name" required minlength="2" maxlength="100" autocomplete="off"></label><label>Renter email<input name="email" type="email" maxlength="254" autocomplete="off"></label><label>Phone or WhatsApp<input name="phone" type="tel" maxlength="40" placeholder="+63 912 345 6789" autocomplete="off"></label><label>Pickup date<input name="checkIn" type="date" required></label><label>Return date<input name="checkOut" type="date" required></label><label>Rate tier<select name="rateTier"><option value="standard">Standard · ₱3,000/day</option><option value="guest">Mooncrab Guest · ₱2,700/day</option></select></label><label>Reservation source<select name="source" required><option value="Direct">Direct</option><option value="WhatsApp">WhatsApp</option><option value="Walk-in">Walk-in</option></select></label><label>Status<select name="status"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="declined">Declined</option></select></label></div><div class="owner-settings-grid owner-booking-amounts"><label>Agreed rental total (PHP)<input name="total" type="number" min="0" max="99999999.99" step="0.01" required></label><label>Payment actually received (PHP)<input name="received" type="number" min="0" max="99999999.99" step="0.01" placeholder="Leave blank if unrecorded"></label></div><label class="owner-manual-notes">Private rental notes<textarea name="message" maxlength="2000" rows="3"></textarea></label><div class="owner-request-actions"><button class="owner-primary" type="submit">Save Pickup Booking</button></div></form></details>
+        <details class="owner-manual-booking" id="owner-pickup-manual-wrap" hidden><summary>Add manual pickup booking</summary><form id="owner-pickup-manual-booking"><div class="owner-settings-grid owner-manual-fields"><label>Renter full name<input name="name" required minlength="2" maxlength="100" autocomplete="off"></label><label>Renter email<input name="email" type="email" maxlength="254" autocomplete="off"></label><label>Phone or WhatsApp<input name="phone" type="tel" maxlength="40" placeholder="+63 912 345 6789" autocomplete="off"></label><label>Pickup date<input name="checkIn" type="date" required></label><label>Return date<input name="checkOut" type="date" required></label><label>Rate tier<select name="rateTier"><option value="standard">Standard · ₱3,000/day</option><option value="guest">Moon Crab Guest · ₱2,700/day</option></select></label><label>Reservation source<select name="source" required><option value="Direct">Direct</option><option value="WhatsApp">WhatsApp</option><option value="Walk-in">Walk-in</option></select></label><label>Status<select name="status"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="declined">Declined</option></select></label></div><div class="owner-settings-grid owner-booking-amounts"><label>Agreed rental total (PHP)<input name="total" type="number" min="0" max="99999999.99" step="0.01" required></label><label>Payment actually received (PHP)<input name="received" type="number" min="0" max="99999999.99" step="0.01" placeholder="Leave blank if unrecorded"></label></div><label class="owner-manual-notes">Private rental notes<textarea name="message" maxlength="2000" rows="3"></textarea></label><div class="owner-request-actions"><button class="owner-primary" type="submit">Save Pickup Booking</button></div></form></details>
         <form id="owner-request-filters" class="workspace-form owner-booking-review"><label>View<select name="view"><option value="active">Active</option><option value="archived">Archived</option><option value="all">All Requests</option></select></label><label>Search stay requests<input name="search" type="search" placeholder="Name, reference, email, phone or room"></label>
         <label>Booking status<select name="status"><option value="">All statuses</option><option>pending</option><option>confirmed</option><option>declined</option><option>cancelled</option></select></label><label>Reservation channel<input name="source" placeholder="Exact source, e.g. Website"></label>
         <label>Stay from<input name="start" type="date"></label><label>Stay through<input name="end" type="date"></label><label>Archived on<input name="archived" type="date"></label><label>Requests per page<select name="size"><option>10</option><option selected>25</option><option>50</option></select></label><button type="submit">Apply filters</button></form>
@@ -687,12 +687,12 @@ export async function renderManage(container: HTMLElement): Promise<void> {
       if (activeResource === 'pickup') {
         const tierBadge = document.createElement('span');
         tierBadge.className = `owner-pickup-pill owner-pickup-${booking.rateTier === 'guest' ? 'guest' : 'standard'}`;
-        tierBadge.textContent = booking.rateTier === 'guest' || booking.isMooncrabGuest ? 'Mooncrab Guest · ₱2,700/day' : 'Standard · ₱3,000/day';
+        tierBadge.textContent = booking.rateTier === 'guest' || booking.isMooncrabGuest ? 'Moon Crab Guest · ₱2,700/day' : 'Standard · ₱3,000/day';
         occupancy.append(tierBadge);
-        if (booking.longTermNegotiable || (booking.days ?? 0) > 14) {
+        if (booking.longTermNegotiable || (booking.days ?? 0) > 7) {
           const ltBadge = document.createElement('span');
           ltBadge.className = 'owner-pickup-pill owner-pickup-longterm';
-          ltBadge.textContent = '2+ Weeks · Negotiable';
+          ltBadge.textContent = '1+ Week · Negotiable';
           occupancy.append(' ', ltBadge);
         }
       } else {
@@ -750,7 +750,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
           <label>Renter name<input name="name" required minlength="2" maxlength="100"></label>
           <label>Email<input name="email" type="email" maxlength="254"></label>
           <label>Phone<input name="phone" type="tel" maxlength="40"></label>
-          <label>Rate tier<select name="rateTier"><option value="standard">Standard · ₱3,000/day</option><option value="guest">Mooncrab Guest · ₱2,700/day</option></select></label>
+          <label>Rate tier<select name="rateTier"><option value="standard">Standard · ₱3,000/day</option><option value="guest">Moon Crab Guest · ₱2,700/day</option></select></label>
           <label>Pickup date<input name="checkIn" type="date" required></label>
           <label>Return date<input name="checkOut" type="date" required></label>
           <label>Agreed total (PHP)<input name="total" type="number" min="0" step="0.01"></label>
@@ -894,13 +894,12 @@ export async function renderManage(container: HTMLElement): Promise<void> {
         cancel.addEventListener('click', () => { if (agreed.checked) void actOnRequest(booking.id, 'cancel'); });
         card.append(note, agreement, cancel);
       }
-      if (activeResource === 'kasag') drawConfirmation(card, booking);
+      drawConfirmation(card, booking);
       requestsList.append(card);
     }
   }
 
   async function loadRequestNotifications(): Promise<void> {
-    if (activeResource === 'pickup') return;
     const generation = sessionCheck;
     const ids = bookingRequests.map(booking => booking.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
     if (!ids.length) return;
@@ -921,7 +920,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
     for (const card of requestsList.querySelectorAll<HTMLElement>('.owner-request')) {
       const booking = bookingRequests.find(row => row.id === card.dataset.request);
       if (!booking) continue;
-      if (!booking.manual && activeResource === 'kasag') drawNotification(card, booking.id);
+      if (!booking.manual) drawNotification(card, booking.id);
       drawConfirmation(card, booking);
     }
   }
@@ -1209,7 +1208,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
     }
     const sourceSelect = query<HTMLSelectElement>('#owner-date-source');
     const options = isPickup
-      ? [['', 'Not specified'], ['guest', 'Mooncrab guest (₱2,700/day)'], ['standard', 'Standard rate (₱3,000/day)'], ['direct', 'Direct booking'], ['maintenance', 'Maintenance / owner use']]
+      ? [['', 'Not specified'], ['guest', 'Moon Crab guest (₱2,700/day)'], ['standard', 'Standard rate (₱3,000/day)'], ['direct', 'Direct booking'], ['maintenance', 'Maintenance / owner use']]
       : [['', 'Not specified'], ['airbnb', 'Airbnb'], ['booking', 'Booking.com'], ['direct', 'Direct booking']];
     sourceSelect.replaceChildren(...options.map(([value, text]) => new Option(text, value)));
   }

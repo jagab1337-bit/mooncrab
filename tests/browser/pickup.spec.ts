@@ -30,30 +30,48 @@ test('homepage pickup section shows updated rates, photos, and /pickup CTA', asy
   await expect(pickupSection).toContainText('SELF-DRIVE ISLAND PICKUP');
   await expect(pickupSection).toContainText('₱3,000');
   await expect(pickupSection).toContainText('₱2,700');
-  await expect(pickupSection).toContainText('more than 2 weeks');
+  await expect(pickupSection).toContainText('more than 1 week');
+  await expect(pickupSection).toContainText('Moon Crab guests');
   const cta = pickupSection.getByRole('link', { name: /Check dates & book/ });
   await expect(cta).toHaveAttribute('href', '/pickup');
   await cta.click();
   await expect(page).toHaveURL(/\/pickup$/);
 });
 
-for (const width of [360, 1440]) {
-  test(`/pickup page calculates standard vs guest rate and >14 day negotiable callout at ${width}px`, async ({ page }) => {
+for (const width of [360, 768, 1440]) {
+  test(`/pickup page calculates standard vs guest rate, >7 day negotiable callout, and zero card overflow at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openPickupCalendar(page, [date(25)]);
 
-    await expect(dayBtn(page, 25)).toBeDisabled();
-    // Select 16 days (> 2 weeks): date(2) -> date(18)
-    await dayBtn(page, 2).click();
-    await dayBtn(page, 18).click();
-    await expect(page.locator('#stay-length')).toContainText('16 days');
-    await expect(page.locator('.estimate-persistent')).toContainText('₱48,000');
-    await expect(page.locator('.pickup-longterm-banner')).toContainText('LONG-TERM RATE QUALIFIED');
+    // Verify "Negotiable" and all rate cards stay strictly within their card borders
+    const cardOverflows = await page.evaluate(() => {
+      return [...document.querySelectorAll('.pickup-vehicle-card .published-rates > div')].map(card => {
+        const cardRect = card.getBoundingClientRect();
+        const strong = card.querySelector('strong')!;
+        const strongRect = strong.getBoundingClientRect();
+        return {
+          text: strong.textContent,
+          overflowPx: Math.round(strongRect.right - cardRect.right),
+        };
+      });
+    });
+    for (const item of cardOverflows) {
+      expect(item.overflowPx, `${item.text} overflow at ${width}px`).toBeLessThanOrEqual(0);
+    }
 
-    // Toggle Mooncrab Guest Rate -> switches ₱3,000 -> ₱2,700 (16 * 2700 = 43,200)
+    await expect(dayBtn(page, 25)).toBeDisabled();
+    // Select 9 days (> 1 week): date(2) -> date(11)
+    await dayBtn(page, 2).click();
+    await dayBtn(page, 11).click();
+    await expect(page.locator('#stay-length')).toContainText('9 days');
+    await expect(page.locator('#stay-length')).toContainText('1+ week');
+    await expect(page.locator('.estimate-persistent')).toContainText('₱27,000');
+    await expect(page.locator('.estimate-persistent .pickup-longterm-banner')).toContainText('LONG-TERM RATE QUALIFIED · 1+ WEEK');
+
+    // Toggle Moon Crab Guest Rate -> switches ₱3,000 -> ₱2,700 (9 * 2700 = 24,300)
     await page.locator('#pickup-guest-rate').check();
-    await expect(page.locator('.estimate-persistent')).toContainText('₱43,200');
-    await expect(page.locator('.estimate-persistent')).toContainText('Mooncrab Guest Rate');
+    await expect(page.locator('.estimate-persistent')).toContainText('₱24,300');
+    await expect(page.locator('.estimate-persistent')).toContainText('Moon Crab Guest Rate');
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });

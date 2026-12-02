@@ -3,7 +3,7 @@ import { formatPhp } from './pricing.ts';
 export const PICKUP_RATES = {
   standardDailyPhp: 3000,
   guestDailyPhp: 2700,
-  longTermThresholdDays: 14,
+  longTermThresholdDays: 7,
   minimumDays: 1,
   maxDays: 90,
 } as const;
