@@ -7,7 +7,7 @@ const root='/explore-siargao';
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const template=await fs.readFile('dist/index.html','utf8');
 const bookingTitle = 'Book Your Stay | Moon Crab Siargao';
-const bookingDescription = 'Check live availability and request a stay at KASAG, Mooncrab’s private room in General Luna, Siargao.';
+const bookingDescription = 'Check live availability and request a stay at KASAG, Moon Crab’s private room in General Luna, Siargao.';
 
 function meta(html, attribute, key, value) {
   return html.replace(new RegExp(`<meta ${attribute}="${key}"[^>]*>`), `<meta ${attribute}="${key}" content="${escape(value)}" />`);
@@ -36,7 +36,7 @@ await fs.writeFile('dist/houserules.html', pageMetadata(
 
 for(const guide of [null,...destinations]){
   const route=guide?`${root}/${guide.slug}`:root;
-  const title=guide?`${guide.title} · Explore Siargao | Mooncrab`:'Explore Siargao · Island travel guides | Mooncrab';
+  const title=guide?`${guide.title} · Explore Siargao | Moon Crab`:'Explore Siargao · Island travel guides | Moon Crab';
   const description=guide?guide.teaser:'Eight considered guides to Siargao, with practical routes from Moon Crab in General Luna, local tips, and island photography.';
   const photos=guide?destinationPhotos[guide.slug]||[]:[];
   const credit=photo=>`<small>Photo: <a href="${escape(photo.sourceUrl)}">${escape(photo.author)}</a> · <a href="${escape(photo.licenseUrl)}">${escape(photo.license)}</a></small>`;

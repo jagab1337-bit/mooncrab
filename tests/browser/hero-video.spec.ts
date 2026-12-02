@@ -1,76 +1,105 @@
 import { expect, test } from '@playwright/test';
 
 for (const width of [360, 768, 1280, 1440]) {
-  test(`hero side-by-side KASAG photo and portrait video autoplay silently at ${width}px`, async ({ page }) => {
+  test(`both side-by-side Hero video cards (KASAG tour + Island Strada) autoplay silently at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/');
 
-    const photoCard = page.locator('.hero-art-photo');
-    const videoCard = page.locator('.hero-art-video');
-    await expect(photoCard).toBeVisible();
-    await expect(videoCard).toBeVisible();
+    const kasagCard = page.locator('.hero-art-kasag');
+    const islandCard = page.locator('.hero-art-island');
+    await expect(kasagCard).toBeVisible();
+    await expect(islandCard).toBeVisible();
 
-    const photoBox = await photoCard.boundingBox();
-    const videoBox = await videoCard.boundingBox();
-    expect(Math.abs(photoBox!.y - videoBox!.y)).toBeLessThan(2);
-    expect(Math.abs(photoBox!.width - videoBox!.width)).toBeLessThan(2);
-    expect(Math.abs(photoBox!.height - videoBox!.height)).toBeLessThan(2);
+    const kasagBox = await kasagCard.boundingBox();
+    const islandBox = await islandCard.boundingBox();
+    expect(Math.abs(kasagBox!.y - islandBox!.y)).toBeLessThan(2);
+    expect(Math.abs(kasagBox!.width - islandBox!.width)).toBeLessThan(2);
+    expect(Math.abs(kasagBox!.height - islandBox!.height)).toBeLessThan(2);
 
-    const video = page.locator('.hero-video');
-    await expect(video).toHaveJSProperty('muted', true);
-    await expect(video).toHaveJSProperty('playsInline', true);
-    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
-    await expect(video).toHaveJSProperty('videoWidth', 720);
-    await expect(video).toHaveJSProperty('videoHeight', 1280);
-    await expect(video).toHaveCSS('object-fit', 'contain');
-    const frame = await video.boundingBox();
-    const caption = await videoCard.locator('figcaption').boundingBox();
-    expect(frame!.width / frame!.height).toBeCloseTo(720 / 1280, 2);
-    expect(caption!.y).toBeGreaterThanOrEqual(frame!.y + frame!.height);
-    await expect(video).toHaveJSProperty('controls', false);
-    await expect(videoCard.locator('button')).toHaveCount(0);
+    const videos = page.locator('.hero-video');
+    await expect(videos).toHaveCount(2);
 
-    const position = await video.evaluate((element: HTMLVideoElement) => {
-      element.currentTime = element.duration - 0.2;
-      return element.currentTime;
-    });
-    expect(position).toBeGreaterThan(5);
-    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeLessThan(2);
-    await expect(video).toHaveJSProperty('paused', false);
+    for (let i = 0; i < 2; i++) {
+      const video = videos.nth(i);
+      const card = video.locator('xpath=ancestor::figure[contains(@class,"hero-art")]');
+      await expect(video).toHaveJSProperty('muted', true);
+      await expect(video).toHaveJSProperty('playsInline', true);
+      await expect(video).toHaveJSProperty('loop', true);
+      await expect(video).toHaveAttribute('preload', 'metadata');
+      await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
+      await expect(video).toHaveJSProperty('paused', false);
+      await expect(video).toHaveJSProperty('controls', false);
+      await expect(card.getByRole('link', { name: 'View full video' })).toBeVisible();
+    }
+
+    // Verify Airport Transfer, Tours & Island Days, and Motorbike Rentals route directly to pre-filled WhatsApp
+    for (const [selector, phrase] of [
+      ['a[data-airport-transfer]', 'airport pickup/drop-off transfer'],
+      ['a[data-tours-inquiry]', 'island tours and activities'],
+      ['a[data-motorbike-inquiry]', 'motorbike rental'],
+    ] as const) {
+      const link = page.locator(selector);
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', /noopener/);
+      const href = await link.getAttribute('href');
+      expect(href).toContain('https://wa.me/639625284264');
+      expect(new URL(href!).searchParams.get('text')).toContain(phrase);
+    }
   });
 }
 
-test('reduced motion shows the poster without loading or shifting the hero video', async ({ page }) => {
+test('reduced motion shows posters without loading or shifting either hero video', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const video = page.locator('.hero-video');
-  await expect(video).toHaveAttribute('poster', '/videos/kasag-hero-poster.webp');
-  const before = await video.boundingBox();
-  await expect(video).not.toHaveAttribute('src', /.+/);
-  await expect(video).toHaveJSProperty('paused', true);
+  const videos = page.locator('.hero-video');
+  await expect(videos).toHaveCount(2);
+  await expect(videos.nth(0)).toHaveAttribute('poster', '/images/kasag-tour-poster.webp');
+  await expect(videos.nth(1)).toHaveAttribute('poster', '/videos/kasag-hero-poster.webp');
+  const before = await videos.nth(0).boundingBox();
+  await expect(videos.nth(0)).not.toHaveAttribute('src', /.+/);
+  await expect(videos.nth(1)).not.toHaveAttribute('src', /.+/);
+  await expect(videos.nth(0)).toHaveJSProperty('paused', true);
+  await expect(videos.nth(1)).toHaveJSProperty('paused', true);
+
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
-  expect(await video.boundingBox()).toEqual(before);
+  await expect.poll(() => videos.nth(0).evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
+  await expect.poll(() => videos.nth(1).evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
+  expect(await videos.nth(0).boundingBox()).toEqual(before);
+
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(video).toHaveJSProperty('paused', true);
-  await expect(video).toHaveCSS('opacity', '0');
+  await expect(videos.nth(0)).toHaveJSProperty('paused', true);
+  await expect(videos.nth(0)).toHaveCSS('opacity', '0');
 });
 
-test('expanded video offers controls and returns to inline playback', async ({ page }) => {
+test('View full video opens dialog controls for both KASAG and Island cards and returns to inline playback', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
   await page.goto('/');
-  const inline = page.locator('.hero-video');
-  await expect(inline).toHaveJSProperty('paused', false);
-  const expand = page.getByRole('link', { name: 'Expand video' });
-  await expand.click();
-  const viewer = page.getByRole('dialog', { name: 'Siargao in motion' });
-  await expect(viewer).toBeVisible();
-  await expect(viewer.locator('video')).toHaveJSProperty('controls', true);
-  await expect(viewer.locator('video')).toHaveCSS('object-fit', 'contain');
-  await expect(inline).toHaveJSProperty('paused', true);
+
+  // Test Card 1 (KASAG room tour)
+  const kasagVideo = page.locator('.hero-art-kasag .hero-video');
+  await expect(kasagVideo).toHaveJSProperty('paused', false);
+  const expandKasag = page.locator('.hero-art-kasag').getByRole('link', { name: 'View full video' });
+  await expandKasag.click();
+  const kasagViewer = page.getByRole('dialog', { name: 'KASAG room tour' });
+  await expect(kasagViewer).toBeVisible();
+  await expect(kasagViewer.locator('video')).toHaveJSProperty('controls', true);
+  await expect(kasagVideo).toHaveJSProperty('paused', true);
   await page.keyboard.press('Escape');
-  await expect(viewer).not.toBeVisible();
-  await expect(expand).toBeFocused();
-  await expect(inline).toHaveJSProperty('paused', false);
+  await expect(kasagViewer).not.toBeVisible();
+  await expect(expandKasag).toBeFocused();
+  await expect(kasagVideo).toHaveJSProperty('paused', false);
+
+  // Test Card 2 (Island Strada)
+  const islandVideo = page.locator('.hero-art-island .hero-video');
+  await expect(islandVideo).toHaveJSProperty('paused', false);
+  const expandIsland = page.locator('.hero-art-island').getByRole('link', { name: 'View full video' });
+  await expandIsland.click();
+  const islandViewer = page.getByRole('dialog', { name: 'Siargao in motion' });
+  await expect(islandViewer).toBeVisible();
+  await expect(islandViewer.locator('video')).toHaveJSProperty('controls', true);
+  await expect(islandVideo).toHaveJSProperty('paused', true);
+  await page.keyboard.press('Escape');
+  await expect(islandViewer).not.toBeVisible();
+  await expect(islandVideo).toHaveJSProperty('paused', false);
 });

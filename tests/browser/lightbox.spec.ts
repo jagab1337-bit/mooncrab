@@ -4,8 +4,8 @@ for (const width of [390, 1440]) {
   test(`photos open at their original dimensions without cropping at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    const trigger = page.locator('.hero-art .photo-link');
-    await expect(trigger).toHaveAttribute('href', '/images/full/bedroom.webp');
+    const trigger = page.locator('.room-section .photo-link[href="/images/full/room-entry.webp"]').first();
+    await expect(trigger).toHaveAttribute('href', '/images/full/room-entry.webp');
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: 'A closer look at Mooncrab' });
     await expect(dialog).toBeVisible();
@@ -22,12 +22,12 @@ for (const width of [390, 1440]) {
     expect(sizing.bottom).toBeLessThanOrEqual(900);
     expect(sizing.left).toBeGreaterThanOrEqual(0);
     expect(sizing.right).toBeLessThanOrEqual(width);
-    await expect(dialog.getByRole('link', { name: 'Open full-resolution image' })).toHaveAttribute('href', /\/images\/full\/bedroom.webp$/);
+    await expect(dialog.getByRole('link', { name: 'Open full-resolution image' })).toHaveAttribute('href', /\/images\/full\/room-entry.webp$/);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
     await page.keyboard.press('ArrowRight');
-    await expect(image).toHaveAttribute('src', /\/images\/full\/room-entry.webp$/);
+    await expect(image).toHaveAttribute('src', /\/images\/full\/bedroom-wide.webp$/);
     await page.keyboard.press('ArrowLeft');
-    await expect(image).toHaveAttribute('src', /\/images\/full\/bedroom.webp$/);
+    await expect(image).toHaveAttribute('src', /\/images\/full\/room-entry.webp$/);
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
     await expect(trigger).toBeFocused();

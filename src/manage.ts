@@ -39,7 +39,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
   robots.name = 'robots';
   robots.content = 'noindex, nofollow';
   document.head.append(robots);
-  document.title = 'Manage KASAG availability — Mooncrab Siargao';
+  document.title = 'Manage KASAG availability — Moon Crab Siargao';
 
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -94,7 +94,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
 
   container.innerHTML = `
     <section class="owner-panel${activePage() ? ' workspace-wide' : ''}" aria-labelledby="owner-title">
-      <a class="owner-back" href="https://mooncrabsiargao.com/">← Back to Mooncrab</a>
+      <a class="owner-back" href="https://mooncrabsiargao.com/">← Back to Moon Crab</a>
       <div class="owner-heading"><p class="owner-eyebrow">MOONCRAB SIARGAO · OWNER ACCESS</p>
         <h1 id="owner-title">A little planning.<br><em>More island days.</em></h1>
         <p>Manage KASAG’s calendar. Block every existing reservation before sharing live availability with guests.</p>
