@@ -667,6 +667,12 @@ img { max-width: 100%; }
   gap: 32px;
   align-items: start;
 }
+.booking-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
 .booking-room {
   background: var(--paper);
   border: 1px solid var(--line);

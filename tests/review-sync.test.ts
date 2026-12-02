@@ -98,6 +98,31 @@ test('HTML review extraction handles Agoda embedded payloads cleanly', () => {
   assert.equal(extracted[0].text, 'Lovely homestay near General Luna!');
 });
 
+test('Airbnb JS-only review shell reports blocked instead of misleading ok status', async () => {
+  const { options } = reviewStorage();
+  const env = { ...options.env, CRON_SECRET: 'cron-secret-123456' };
+  const handler = createReviewSyncHandler({
+    ...options,
+    env,
+    fetcher: async (input) => {
+      const url = String(input);
+      if (url.includes('airbnb.com')) {
+        return new Response('<html><script id="data-deferred-state">{"__typename":"StayPdpReviewsSection","reviewCount":4}</script></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html' },
+        });
+      }
+      return new Response('<html>blocked</html>', { status: 403 });
+    },
+  });
+  const res = fakeRes();
+  await handler({ method: 'GET', headers: { authorization: 'Bearer cron-secret-123456' } } as ApiRequest, res);
+  assert.equal(res.code, 200);
+  const airbnb = (res.body as { platforms: Array<{ platform: string; status: string; message: string }> }).platforms.find(p => p.platform === 'airbnb');
+  assert.equal(airbnb?.status, 'blocked');
+  assert.match(airbnb?.message ?? '', /JavaScript|APIFY_API_TOKEN/i);
+});
+
 test('translate endpoint validates locale, translates batches, and serves from Redis cache', async () => {
   const { options } = reviewStorage();
   let upstreamCalls = 0;

@@ -191,4 +191,58 @@ test('three-column testimonials enforce identical card anatomy, equal height, li
   await expect(page.locator('.photo-viewer-image')).toHaveJSProperty('naturalWidth', 800);
   await page.getByRole('button', { name: 'Close photo viewer' }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.locator('#reviews .review-dots')).toBeHidden();
+});
+
+test('4+ reviews activate adaptive horizontal snap-scroll carousel with arrows and pagination dots', async ({ page }) => {
+  const mockReviews = [
+    { id: '11111111-1111-4111-8111-111111111111', name: 'Maxxine', source: 'Airbnb', date: '2026-11-30', rating: 5, scale: 5, featured: true, url: '', text: 'Spacious, clean, and well-maintained stay.', alt: '', cropX: 50, cropY: 50 },
+    { id: '22222222-2222-4222-8222-222222222222', name: 'Nikki', source: 'Airbnb', date: '', rating: 5, scale: 5, featured: false, url: 'https://www.airbnb.com/rooms/1817049407925156122', text: 'Had a wonderful stay! Kile was incredibly accommodating.', alt: '', cropX: 50, cropY: 50 },
+    { id: '33333333-3333-4333-8333-333333333333', name: 'Micah', source: 'Airbnb', date: '2026-11-19', rating: 5, scale: 5, featured: false, url: '', text: 'Clean, cozy, and comfortable.', alt: '', cropX: 50, cropY: 50 },
+    { id: '44444444-4444-4444-8444-444444444444', name: 'Camille', source: 'Airbnb', date: '2026-12-01', rating: 5, scale: 5, featured: false, url: 'https://www.airbnb.com/rooms/1817049407925156122', text: 'Super peaceful corner of General Luna, loved every morning here!', alt: '', cropX: 50, cropY: 50 },
+  ];
+  await page.route('**/api/config?reviews=1', route => route.fulfill({ json: { reviews: mockReviews } }));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/');
+
+  const reviews = page.locator('#reviews');
+  await expect(reviews.locator('.review-card')).toHaveCount(4);
+  await expect(reviews.getByText('Camille')).toBeAttached();
+  await expect(reviews.locator('.review-navigation')).toBeVisible();
+  const dots = reviews.locator('.review-dot');
+  await expect(dots).toHaveCount(2);
+  await expect(dots.nth(0)).toHaveAttribute('aria-current', 'true');
+
+  await dots.nth(1).click();
+  await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
+  await expect(reviews.getByRole('button', { name: 'Previous review' })).toBeEnabled();
+});
+
+test('compact contact card sits in the sidebar on /booking and /pickup without bookings@ email', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  for (const path of ['/booking', '/pickup'] as const) {
+    await page.goto(path);
+    const sidebarCard = page.locator('.booking-sidebar .contact-card');
+    await expect(sidebarCard).toBeVisible();
+    await expect(sidebarCard.getByRole('heading', { name: 'Have questions? Reach us directly' })).toBeVisible();
+    const waHref = await sidebarCard.locator('.contact-whatsapp').getAttribute('href');
+    expect(waHref).toContain('https://wa.me/');
+    expect(waHref).toContain(path === '/booking' ? 'KASAG' : 'Strada');
+    await expect(sidebarCard.getByText('+63 962 528 4264')).toBeVisible();
+    await expect(sidebarCard.getByText('greetings@mooncrabsiargao.com')).toBeVisible();
+    await expect(sidebarCard.getByText('Instagram')).toBeVisible();
+    await expect(sidebarCard.getByText('Facebook')).toBeVisible();
+    await expect(sidebarCard.getByText('bookings@mooncrabsiargao.com')).toHaveCount(0);
+
+    // Card width matches sibling .booking-room width inside the left sidebar.
+    const [roomBox, contactBox] = await Promise.all([
+      page.locator('.booking-sidebar .booking-room').boundingBox(),
+      sidebarCard.boundingBox(),
+    ]);
+    expect(roomBox).toBeTruthy();
+    expect(contactBox).toBeTruthy();
+    expect(Math.abs(roomBox!.width - contactBox!.width)).toBeLessThanOrEqual(2);
+    expect(contactBox!.y).toBeGreaterThanOrEqual(roomBox!.y + roomBox!.height);
+  }
 });

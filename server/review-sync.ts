@@ -203,15 +203,20 @@ function extractJsonLdReviews(html: string, platform: SyncPlatform): ExtractedRe
 function extractEmbeddedPlatformReviews(html: string, platform: SyncPlatform): ExtractedReview[] {
   const results: ExtractedReview[] = [];
   if (platform === 'airbnb') {
-    const pattern = /"comments"\s*:\s*"((?:\\.|[^"\\]){15,3500})"[\s\S]{0,600}?"reviewer"\s*:\s*\{[^}]*"firstName"\s*:\s*"((?:\\.|[^"\\]){1,80})"/g;
-    let m: RegExpExecArray | null;
-    while ((m = pattern.exec(html))) {
-      try {
-        const text = JSON.parse(`"${m[1]}"`) as string;
-        const name = JSON.parse(`"${m[2]}"`) as string;
-        results.push({ name, text, rating: 5, scale: 5 });
-      } catch { /* skip malformed escape */ }
-    }
+    const patterns = [
+      /"(?:comments|localizedText)"\s*:\s*"((?:\\.|[^"\\]){15,3500})"[\s\S]{0,600}?"reviewer"\s*:\s*\{[^}]*"firstName"\s*:\s*"((?:\\.|[^"\\]){1,80})"/g,
+      /"reviewer"\s*:\s*\{[^}]*"firstName"\s*:\s*"((?:\\.|[^"\\]){1,80})"[\s\S]{0,600}?"(?:comments|localizedText)"\s*:\s*"((?:\\.|[^"\\]){15,3500})"/g,
+    ];
+    patterns.forEach((pattern, index) => {
+      let m: RegExpExecArray | null;
+      while ((m = pattern.exec(html))) {
+        try {
+          const text = JSON.parse(`"${index === 0 ? m[1] : m[2]}"`) as string;
+          const name = JSON.parse(`"${index === 0 ? m[2] : m[1]}"`) as string;
+          results.push({ name, text, rating: 5, scale: 5 });
+        } catch { /* skip malformed escape */ }
+      }
+    });
   } else if (platform === 'booking') {
     const cardPattern = /data-testid="review-card"[\s\S]{0,4000}?(?=data-testid="review-card"|$)/g;
     let card: RegExpExecArray | null;
@@ -564,6 +569,15 @@ async function fetchPlatformReviews(
         adapter: 'Direct HTML',
         status: 'blocked',
         message: `${meta.label} blocked direct server fetch (HTTP ${response.status}). ${envHint}`,
+      };
+    }
+    const isClientRenderedAirbnb = platform === 'airbnb' && /StayPdpReviewsSection|data-deferred-state/i.test(html);
+    if (isClientRenderedAirbnb) {
+      return {
+        reviews: [],
+        adapter: 'Direct HTML',
+        status: 'blocked',
+        message: 'Airbnb loads guest reviews dynamically via JavaScript (not in initial HTML). Add APIFY_API_TOKEN or SCRAPINGBEE_API_KEY in Vercel, or add the review manually below.',
       };
     }
     return {

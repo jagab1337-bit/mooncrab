@@ -27,6 +27,9 @@ export function hydrateContacts(contacts: typeof CONTACTS = CONTACTS): void {
     const value = contacts[key];
     if (!value) return;
     link.href = key === 'phone' ? `tel:${value}` : key.toLowerCase().includes('email') ? `mailto:${value}` : value;
-    if (key === 'phone' || key.toLowerCase().includes('email')) link.textContent = key === 'phone' ? value.replace(/^(\+63)(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3 $4') : value;
+    if (key === 'phone' || key.toLowerCase().includes('email')) {
+      const target = link.querySelector<HTMLElement>('[data-contact-label]') ?? link;
+      target.textContent = key === 'phone' ? value.replace(/^(\+63)(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3 $4') : value;
+    }
   });
 }

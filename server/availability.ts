@@ -149,6 +149,8 @@ export function createRedisCommand(env: Environment): RedisCommand {
 
 export function setHeaders(res: ApiResponse): void {
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('CDN-Cache-Control', 'no-store');
+  res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 }
 

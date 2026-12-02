@@ -91,6 +91,7 @@ export function renderReviews(): string {
       <button type="button" data-review-step="1" aria-label="${reviewLabel('next')}">→</button>
     </div></div>
     <div data-review-results><p role="status" class="review-status-msg">${reviewLabelMarkup('loading')}</p></div>
+    <div class="review-dots" data-review-dots role="group" aria-label="Review carousel pagination" hidden></div>
   </div></section>`;
 }
 
@@ -99,10 +100,26 @@ export function mountGuestReviews(): void {
   if (!section) return;
   const results = section.querySelector<HTMLElement>('[data-review-results]')!;
   const nav = section.querySelector<HTMLElement>('.review-navigation')!;
+  const dots = section.querySelector<HTMLElement>('[data-review-dots]')!;
   const buttons = [...nav.querySelectorAll('button')];
   let version: string | undefined;
   let pending = false;
   let track: HTMLElement | undefined;
+  let renderedStops = 0;
+
+  const getTrackMetrics = () => {
+    if (!track) return null;
+    const firstCard = track.firstElementChild as HTMLElement | null;
+    if (!firstCard) return null;
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    const step = firstCard.getBoundingClientRect().width + gap;
+    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+    const totalCards = track.children.length;
+    const stops = step > 0 && maxScroll > 2
+      ? Math.min(totalCards, Math.max(2, Math.round(maxScroll / step) + 1))
+      : 1;
+    return { step, maxScroll, stops };
+  };
 
   const syncClamps = () => {
     results.querySelectorAll<HTMLElement>('.review-body').forEach(body => {
@@ -120,9 +137,40 @@ export function mountGuestReviews(): void {
     });
   };
 
+  const syncDots = (metrics: ReturnType<typeof getTrackMetrics>) => {
+    if (!track || !metrics || metrics.stops <= 1) {
+      dots.hidden = true;
+      if (renderedStops !== 0) {
+        dots.replaceChildren();
+        renderedStops = 0;
+      }
+      return;
+    }
+    const { step, maxScroll, stops } = metrics;
+    if (renderedStops !== stops) {
+      dots.innerHTML = Array.from({ length: stops }, (_, i) =>
+        `<button type="button" class="review-dot" data-review-dot="${i}" aria-label="View review position ${i + 1} of ${stops}"></button>`
+      ).join('');
+      renderedStops = stops;
+    }
+    const active = track.scrollLeft >= maxScroll - 2
+      ? stops - 1
+      : Math.min(stops - 1, Math.max(0, Math.round(track.scrollLeft / step)));
+    dots.querySelectorAll<HTMLButtonElement>('.review-dot').forEach((dot, i) => {
+      const isCurrent = i === active;
+      dot.classList.toggle('is-active', isCurrent);
+      if (isCurrent) dot.setAttribute('aria-current', 'true');
+      else dot.removeAttribute('aria-current');
+    });
+    dots.hidden = false;
+  };
+
   const syncControls = () => {
-    nav.hidden = !track || track.scrollWidth <= track.clientWidth + 2;
+    const metrics = getTrackMetrics();
+    const scrollable = Boolean(track && metrics && metrics.maxScroll > 2);
+    nav.hidden = !scrollable;
     syncClamps();
+    syncDots(metrics);
     if (!track) return;
     buttons[0].disabled = track.scrollLeft <= 2;
     buttons[1].disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
@@ -166,10 +214,18 @@ export function mountGuestReviews(): void {
       const updated = JSON.stringify(reviews);
       if (version === updated) return;
       const scrollLeft = track?.scrollLeft ?? 0;
+      const trackVariant = reviews.length === 1
+        ? ' review-track-single'
+        : reviews.length === 2
+          ? ' review-track-pair'
+          : reviews.length >= 4
+            ? ' review-track-carousel'
+            : '';
       results.innerHTML = reviews.length
-        ? `<div class="review-track${reviews.length === 1 ? ' review-track-single' : reviews.length === 2 ? ' review-track-pair' : ''}" dir="ltr">${reviews.map(review => reviewCard(review)).join('')}</div>`
+        ? `<div class="review-track${trackVariant}" data-review-count="${reviews.length}" dir="ltr">${reviews.map(review => reviewCard(review)).join('')}</div>`
         : `<div class="review-invitation"><p>${reviewLabelMarkup('empty')}</p><a class="text-link" href="${CHANNELS.maps}" target="_blank" rel="noopener noreferrer">${reviewLabelMarkup('google')} ${externalArrow}</a></div>`;
       track = results.querySelector<HTMLElement>('.review-track') ?? undefined;
+      renderedStops = 0;
       if (track) {
         track.scrollLeft = scrollLeft;
         track.addEventListener('scroll', syncControls, { passive: true });
@@ -180,16 +236,32 @@ export function mountGuestReviews(): void {
       results.innerHTML = `<p role="status" class="review-status-msg">${reviewLabelMarkup('unavailable')}</p>`;
       version = undefined;
       track = undefined;
+      renderedStops = 0;
       syncControls();
     } finally { pending = false; }
   }
 
   nav.addEventListener('click', event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button[data-review-step]');
-    const card = track?.firstElementChild;
-    if (!track || !card || !button) return;
-    const distance = card.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap);
-    track.scrollBy({ left: Number(button.dataset.reviewStep) * distance, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    const metrics = getTrackMetrics();
+    if (!track || !metrics || !button) return;
+    track.scrollBy({
+      left: Number(button.dataset.reviewStep) * metrics.step,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  });
+
+  dots.addEventListener('click', event => {
+    const dot = (event.target as Element).closest<HTMLButtonElement>('button[data-review-dot]');
+    const metrics = getTrackMetrics();
+    if (!track || !metrics || !dot) return;
+    const index = Number(dot.dataset.reviewDot);
+    if (!Number.isFinite(index)) return;
+    const targetLeft = index === metrics.stops - 1 ? metrics.maxScroll : Math.min(metrics.maxScroll, index * metrics.step);
+    track.scrollTo({
+      left: targetLeft,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
   });
 
   const refreshDates = () => {

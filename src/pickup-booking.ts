@@ -29,47 +29,50 @@ export function renderPickupBooking(app: HTMLElement): void {
       <p>Choose your dates for our red 2023 Mitsubishi Strada GLS.<br>We’ll confirm availability and help you hit the road.</p>
     </div>
     <div class="booking-layout">
-      <aside class="booking-room pickup-vehicle-card">
-        <div class="pickup-vehicle-photos">
-          <a class="photo-link" href="/images/full/pickup-ocean.webp" data-photo-viewer data-caption="Red 2023 Mitsubishi Strada GLS along the Siargao coast">
-            <picture><source srcset="/images/pickup-ocean.webp" type="image/webp"><img class="pickup-img-ocean" src="/images/pickup-ocean.jpg" alt="Red 2023 Mitsubishi Strada GLS parked along the Siargao coastal road" width="576" height="1024"></picture>
-            <span class="photo-link-hint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg><span>View full photo</span></span>
-          </a>
-          <a class="photo-link" href="/images/full/pickup-tropical.webp" data-photo-viewer data-caption="Red 2023 Mitsubishi Strada GLS surrounded by Siargao palms">
-            <picture><source srcset="/images/pickup-tropical.webp" type="image/webp"><img class="pickup-img-tropical" src="/images/pickup-tropical.jpg" alt="Red 2023 Mitsubishi Strada GLS on a palm-lined road in Siargao" width="1080" height="1440"></picture>
-            <span class="photo-link-hint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg><span>View full photo</span></span>
-          </a>
-        </div>
-        <div class="booking-room-info">
-          <p class="eyebrow">2023 MITSUBISHI STRADA GLS</p>
-          <h2>Red Pickup</h2>
-          <p>Self-drive island rental · General Luna pickup</p>
-          <ul>
-            <li>${icon('clock')} Minimum 1 day · up to 90 days per request</li>
-            <li>${icon('people')} Spacious 4-door crew cab + rear cargo bed</li>
-            <li>${icon('pin')} Handover in General Luna, Siargao</li>
-          </ul>
-          <div class="published-rates">
-            <div><strong>₱3,000</strong><small>per day · standard</small></div>
-            <div><strong>₱2,700</strong><small>per day · Moon Crab guests</small></div>
-            <div><strong>Negotiable</strong><small>more than 1 week</small></div>
+      <div class="booking-sidebar">
+        <aside class="booking-room pickup-vehicle-card">
+          <div class="pickup-vehicle-photos">
+            <a class="photo-link" href="/images/full/pickup-ocean.webp" data-photo-viewer data-caption="Red 2023 Mitsubishi Strada GLS along the Siargao coast">
+              <picture><source srcset="/images/pickup-ocean.webp" type="image/webp"><img class="pickup-img-ocean" src="/images/pickup-ocean.jpg" alt="Red 2023 Mitsubishi Strada GLS parked along the Siargao coastal road" width="576" height="1024"></picture>
+              <span class="photo-link-hint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg><span>View full photo</span></span>
+            </a>
+            <a class="photo-link" href="/images/full/pickup-tropical.webp" data-photo-viewer data-caption="Red 2023 Mitsubishi Strada GLS surrounded by Siargao palms">
+              <picture><source srcset="/images/pickup-tropical.webp" type="image/webp"><img class="pickup-img-tropical" src="/images/pickup-tropical.jpg" alt="Red 2023 Mitsubishi Strada GLS on a palm-lined road in Siargao" width="1080" height="1440"></picture>
+              <span class="photo-link-hint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg><span>View full photo</span></span>
+            </a>
           </div>
-          <div class="monthly-inclusions">
-            <strong>Long-term rentals (over 1 week)</strong>
-            Renting for more than 1 week? Rates are negotiable—message us for a custom long-term deal.
+          <div class="booking-room-info">
+            <p class="eyebrow">2023 MITSUBISHI STRADA GLS</p>
+            <h2>Red Pickup</h2>
+            <p>Self-drive island rental · General Luna pickup</p>
+            <ul>
+              <li>${icon('clock')} Minimum 1 day · up to 90 days per request</li>
+              <li>${icon('people')} Spacious 4-door crew cab + rear cargo bed</li>
+              <li>${icon('pin')} Handover in General Luna, Siargao</li>
+            </ul>
+            <div class="published-rates">
+              <div><strong>₱3,000</strong><small>per day · standard</small></div>
+              <div><strong>₱2,700</strong><small>per day · Moon Crab guests</small></div>
+              <div><strong>Negotiable</strong><small>more than 1 week</small></div>
+            </div>
+            <div class="monthly-inclusions">
+              <strong>Long-term rentals (over 1 week)</strong>
+              Renting for more than 1 week? Rates are negotiable—message us for a custom long-term deal.
+            </div>
+            <div class="rate-note">
+              <strong>Staying at Moon Crab?</strong>
+              <p>Moon Crab Hostel guests enjoy an exclusive rate of ₱2,700 per day. Guest booking verification applies upon confirmation.</p>
+            </div>
+            <div class="deposit-note">
+              <span class="eyebrow">RESERVING YOUR DATES</span>
+              <strong>50% deposit, after confirmation.</strong>
+              <p>We’ll confirm vehicle availability and your final rental total on WhatsApp before sending bank transfer or QR details.</p>
+            </div>
+            <a class="under-link" href="${book}">Looking for KASAG room dates? ${arrow}</a>
           </div>
-          <div class="rate-note">
-            <strong>Staying at Moon Crab?</strong>
-            <p>Moon Crab Hostel guests enjoy an exclusive rate of ₱2,700 per day. Guest booking verification applies upon confirmation.</p>
-          </div>
-          <div class="deposit-note">
-            <span class="eyebrow">RESERVING YOUR DATES</span>
-            <strong>50% deposit, after confirmation.</strong>
-            <p>We’ll confirm vehicle availability and your final rental total on WhatsApp before sending bank transfer or QR details.</p>
-          </div>
-          <a class="under-link" href="${book}">Looking for KASAG room dates? ${arrow}</a>
-        </div>
-      </aside>
+        </aside>
+        ${renderContactCard('pickup')}
+      </div>
 
       <section class="calendar-panel" aria-labelledby="pickup-calendar-title">
         <div class="booking-calendar">
@@ -134,7 +137,6 @@ export function renderPickupBooking(app: HTMLElement): void {
         </form>
       </section>
     </div>
-    ${renderContactCard('pickup')}
   </main>${footer()}`;
 
   const today = todayInManila();
