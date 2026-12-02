@@ -35,13 +35,13 @@ for (const width of [390, 1440]) {
   });
 }
 
-test('pickup viewer loads the supplied full landscape photo and closes with its button', async ({ page }) => {
+test('pickup viewer loads the supplied full portrait photo and closes with its button', async ({ page }) => {
   await page.goto('/');
-  await page.locator('.pickup-photo .photo-link').click();
+  await page.locator('.pickup-photo .photo-link').first().click();
   const dialog = page.getByRole('dialog');
   const image = dialog.locator('.photo-viewer-image');
-  await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth)).toBe(1448);
-  expect(await image.evaluate((element: HTMLImageElement) => element.naturalHeight)).toBe(1086);
+  await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth)).toBe(576);
+  expect(await image.evaluate((element: HTMLImageElement) => element.naturalHeight)).toBe(1024);
   await dialog.getByRole('button', { name: 'Close photo viewer' }).click();
   await expect(dialog).not.toBeVisible();
 });

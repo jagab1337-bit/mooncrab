@@ -37,6 +37,7 @@ const SKIP_SELECTOR = [
 const PRESERVED_EXACT = new Set([
   'KASAG', 'Mooncrab', 'Moon Crab', 'Mooncrab Siargao', 'Moon Crab Siargao',
   'Moon Crab Hostel · Siargao', 'MoonCrab Siargao',
+  '2023 Mitsubishi Strada GLS', 'Mitsubishi Strada GLS', 'Strada Pickup',
   'Airbnb', 'Booking.com', 'Agoda', 'Facebook', 'Instagram', 'WhatsApp', 'Google',
   'mooncrabsiargao.com', 'General Luna', 'Siargao', 'Cloud 9',
 ]);

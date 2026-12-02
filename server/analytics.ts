@@ -8,7 +8,7 @@ export const analyticsDay=(at:Date)=>PREFIX+manilaDate(at);
 const DAY=86400000;
 const TTL=400*86400;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const PUBLIC_PATH=/^\/(?:booking|houserules|explore-siargao(?:\/[a-z0-9-]{1,80})?)?$/;
+const PUBLIC_PATH=/^\/(?:booking|pickup|houserules|explore-siargao(?:\/[a-z0-9-]{1,80})?)?$/;
 
 const TRACK = `
 local hits = redis.call('INCR', KEYS[4]); if hits == 1 then redis.call('EXPIRE', KEYS[4], 3600) end

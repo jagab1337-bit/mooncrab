@@ -17,6 +17,7 @@ import { startAnalytics, track } from './analytics.ts';
 import { currentLanguage, mountAppearance } from './appearance.ts';
 import { mountTropicalBotanicals } from './botanicals.ts';
 import { renderBookingHouseRulesCallout, renderHouseRules } from './house-rules.ts';
+import { renderPickupBooking } from './pickup-booking.ts';
 
 startAnalytics();
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -55,7 +56,7 @@ function booking() {
   form.addEventListener('input', () => { track('interaction'); requestId = crypto.randomUUID(); updateSummary(); });
   const interests: Record<string, string> = {
     'airport-transfer': 'Please help arrange airport pickup/drop-off at ₱350 per person each way.',
-    'pickup-rental': 'I’m interested in the red 2023 Mitsubishi Strada GLS guest rental from ₱2,500 per day.',
+    'pickup-rental': 'I’m interested in the red 2023 Mitsubishi Strada GLS (₱2,700/day Mooncrab guest rate · ₱3,000/day standard).',
     'island-tours': 'Please help coordinate local island tours and activities with the operators.',
     'motorbike-rental': 'Please help arrange a motorbike rental at the guest rate.',
   };
@@ -196,12 +197,13 @@ if (ownerPath === '/manage' || ownerPath === '/admin' || ownerPath.startsWith('/
   app.innerHTML = `${header()}<main id="main" class="manage-root"></main>${footer()}`;
   void import('./manage.ts').then(module => module.renderManage(document.querySelector('#main')!));
 } else if (ownerPath === '/houserules') renderHouseRules(app);
+else if (ownerPath === '/pickup') renderPickupBooking(app);
 else if (location.pathname.startsWith('/explore-siargao')) renderExplore(app, location.pathname);
 else if (ownerPath === '/booking' || (ownerPath === '' && location.hostname === 'booking.mooncrabsiargao.com')) booking();
 else renderLanding(app);
 mountAppearance();
 mountTropicalBotanicals();
-if (ownerPath === '/booking' && location.hash === '#booking-policy-title') {
+if ((ownerPath === '/booking' || ownerPath === '/pickup') && location.hash === '#booking-policy-title') {
   document.getElementById('booking-policy-title')?.scrollIntoView();
 }
 startMotion();

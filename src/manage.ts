@@ -23,10 +23,10 @@ const workspacePages = {
 type NotificationJob = { id: string; bookingId: string; kind: string; status: string; lastAttempt?: string; acceptedAt?: string; recipient?: string; delivery?: number; safeToRetry: boolean; lastError?: string };
 
 
-type DateSource = '' | 'airbnb' | 'booking' | 'direct';
+type DateSource = '' | 'airbnb' | 'booking' | 'direct' | 'guest' | 'standard' | 'maintenance';
 type DateDetail = { source:DateSource; notes:string };
 type CalendarResponse = { blockedDates: string[]; manualDates?: string[]; confirmedDates?: string[]; importedDates?: string[]; dateDetails?:Record<string,DateDetail>; dateSources?:Record<string,Exclude<DateSource,''>[]>; initialized: boolean; error?: string };
-type BookingRequest = { id: string; checkIn: string; checkOut: string; name: string; email: string; phone?: string; whatsapp?: boolean; room?: string; pricing?: PricingSnapshot; message: string; guests?: number; extraGuestFeePhp?: number; status: 'pending' | 'confirmed' | 'declined' | 'cancelled'; createdAt: string; updatedAt: string; manual?: boolean; source?: string; agreement?: BookingAgreement; payment?: BookingPayment; priceAudit?: Array<{at:string;reason:string;previous:PricingSnapshot;adjusted:PricingSnapshot}>; archivedAt?:string };
+type BookingRequest = { id: string; checkIn: string; checkOut: string; name: string; email: string; phone?: string; whatsapp?: boolean; room?: string; resource?: 'kasag' | 'pickup'; days?: number; isMooncrabGuest?: boolean; rateTier?: 'guest' | 'standard'; longTermNegotiable?: boolean; pricing?: PricingSnapshot & { dailyRatePhp?: number; days?: number; longTermNegotiable?: boolean }; message: string; guests?: number; extraGuestFeePhp?: number; status: 'pending' | 'confirmed' | 'declined' | 'cancelled'; createdAt: string; updatedAt: string; manual?: boolean; source?: string; agreement?: BookingAgreement; payment?: BookingPayment; priceAudit?: Array<{at:string;reason:string;previous:PricingSnapshot;adjusted:PricingSnapshot}>; archivedAt?:string };
 
 /** Owner-only calendar. Credentials stay in this function's memory. */
 export async function renderManage(container: HTMLElement): Promise<void> {
@@ -73,7 +73,11 @@ export async function renderManage(container: HTMLElement): Promise<void> {
   const pendingDetails = new Map<string,DateDetail | null>();
   const additions = new Set<string>();
   const removals = new Set<string>();
-  const sourceLabels:Record<Exclude<DateSource,''>,string> = {airbnb:'Airbnb',booking:'Booking.com',direct:'Direct booking'};
+  let activeResource: 'kasag' | 'pickup' = 'kasag';
+  const sourceLabels:Record<Exclude<DateSource,''>,string> = {
+    airbnb:'Airbnb', booking:'Booking.com', direct:'Direct booking',
+    guest:'Mooncrab guest', standard:'Standard rate', maintenance:'Maintenance',
+  };
   const detectedSources = (key:string) => dateSources[key] ?? (confirmedDates.has(key)?['direct' as const]:[]);
   const defaultDetail = (key:string):DateDetail => ({source:detectedSources(key).length===1?detectedSources(key)[0]:'',notes:''});
   const savedDetail = (key:string):DateDetail => dateDetails[key] ?? defaultDetail(key);
@@ -121,8 +125,12 @@ export async function renderManage(container: HTMLElement): Promise<void> {
             <button class="owner-primary" type="submit">Unlock calendar</button></div>
         </form></details>
         <section id="owner-password-area" hidden><h2 id="owner-password-title">Change your password</h2><p class="owner-hint">Choose a new password of at least 12 characters. Your first sign-in requires this step before calendar access.</p><form id="owner-password-form" class="owner-login"><label for="owner-current-password">Current password</label><input id="owner-current-password" type="password" autocomplete="current-password" required maxlength="128"><label for="owner-new-password">New password</label><input id="owner-new-password" type="password" autocomplete="new-password" required minlength="12" maxlength="128"><button class="owner-primary" type="submit">Save new password</button><p id="owner-password-status" class="owner-status" role="status"></p></form></section>
+        <div class="owner-resource-switcher" id="owner-resource-switcher" role="tablist" aria-label="Manage resource" hidden>
+          <button type="button" role="tab" id="tab-kasag" data-resource="kasag" aria-selected="true" class="is-active">KASAG Room</button>
+          <button type="button" role="tab" id="tab-pickup" data-resource="pickup" aria-selected="false">Strada Pickup</button>
+        </div>
         <div id="owner-calendar-area" hidden>
-          <div class="owner-access"><span><span class="owner-access-dot"></span> Owner calendar · KASAG</span><button id="owner-lock" type="button">Lock calendar</button></div>
+          <div class="owner-access"><span><span class="owner-access-dot"></span> <span id="owner-calendar-title">Owner calendar · KASAG</span></span><button id="owner-lock" type="button">Lock calendar</button></div>
           <p class="owner-instructions" id="owner-calendar-help">Select a date to edit its booking source, private notes, and availability. Save changes when you’re done. Dates use Philippine time.</p>
           <div id="owner-overview" class="owner-overview" aria-label="Booking overview"></div>
           <div class="owner-range"><label>From<input id="owner-range-start" type="date" min="${today}"></label><label>Through<input id="owner-range-end" type="date" min="${today}"></label><button id="owner-range-block" type="button">Block range</button><button id="owner-range-open" type="button">Reopen range</button></div>
@@ -137,7 +145,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
             <label class="owner-date-block"><input id="owner-date-blocked" type="checkbox"><span>Unavailable for guests</span></label><p id="owner-date-protection" class="owner-hint"></p>
             <p class="owner-date-save-hint">Use <strong>Save changes</strong> below to save this date and any other pending edits.</p>
           </section>
-          <div class="owner-legend"><span><i class="owner-legend-open"></i> Open</span><span><i class="owner-legend-blocked"></i> Manual block</span><span><i class="owner-legend-confirmed"></i> Confirmed</span><span><i class="owner-legend-imported"></i> Imported</span><span><i class="owner-legend-pending"></i> Pending inquiry</span><span><i class="owner-legend-edited"></i> Unsaved change</span></div>
+          <div class="owner-legend"><span><i class="owner-legend-open"></i> Open</span><span><i class="owner-legend-blocked"></i> Manual block</span><span><i class="owner-legend-confirmed"></i> Confirmed</span><span id="owner-legend-imported"><i class="owner-legend-imported"></i> Imported</span><span><i class="owner-legend-pending"></i> Pending inquiry</span><span><i class="owner-legend-edited"></i> Unsaved change</span></div>
           <label class="owner-initialize" id="owner-initialize-area"><input id="owner-initialize" type="checkbox" /><span>I have checked all existing reservations and blocked their dates. Publish this calendar for guests.</span></label>
           <div class="owner-save-row"><p id="owner-change-count">No unsaved changes</p><div><button type="button" id="owner-discard">Discard changes</button><button class="owner-primary" type="button" id="owner-save">Save changes</button></div></div>
           <p class="owner-footnote">Imported and confirmed stays control their own availability. You can add private notes to any displayed date. Calendar edits do not cancel a guest reservation or update other booking channels.</p>
@@ -146,8 +154,9 @@ export async function renderManage(container: HTMLElement): Promise<void> {
       </div>
       <section class="owner-card owner-requests" id="owner-requests-area" hidden aria-labelledby="owner-requests-title">
         <div class="owner-requests-heading"><h2 id="owner-requests-title">Stay requests</h2><button id="owner-refresh-requests" type="button">Refresh requests</button></div>
-        <p class="owner-instructions">Pending requests leave dates open. Agree the accommodation total and record any payment you’ve verified. Confirming blocks the dates and queues an official email for website reservations.</p>
-        <details class="owner-manual-booking"><summary>Add manual reservation</summary><form id="owner-manual-booking">${manualBookingFields}</form></details>
+        <p class="owner-instructions" id="owner-requests-intro">Pending requests leave dates open. Agree the accommodation total and record any payment you’ve verified. Confirming blocks the dates and queues an official email for website reservations.</p>
+        <details class="owner-manual-booking" id="owner-kasag-manual-wrap"><summary>Add manual reservation</summary><form id="owner-manual-booking">${manualBookingFields}</form></details>
+        <details class="owner-manual-booking" id="owner-pickup-manual-wrap" hidden><summary>Add manual pickup booking</summary><form id="owner-pickup-manual-booking"><div class="owner-settings-grid owner-manual-fields"><label>Renter full name<input name="name" required minlength="2" maxlength="100" autocomplete="off"></label><label>Renter email<input name="email" type="email" maxlength="254" autocomplete="off"></label><label>Phone or WhatsApp<input name="phone" type="tel" maxlength="40" placeholder="+63 912 345 6789" autocomplete="off"></label><label>Pickup date<input name="checkIn" type="date" required></label><label>Return date<input name="checkOut" type="date" required></label><label>Rate tier<select name="rateTier"><option value="standard">Standard · ₱3,000/day</option><option value="guest">Mooncrab Guest · ₱2,700/day</option></select></label><label>Reservation source<select name="source" required><option value="Direct">Direct</option><option value="WhatsApp">WhatsApp</option><option value="Walk-in">Walk-in</option></select></label><label>Status<select name="status"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option><option value="declined">Declined</option></select></label></div><div class="owner-settings-grid owner-booking-amounts"><label>Agreed rental total (PHP)<input name="total" type="number" min="0" max="99999999.99" step="0.01" required></label><label>Payment actually received (PHP)<input name="received" type="number" min="0" max="99999999.99" step="0.01" placeholder="Leave blank if unrecorded"></label></div><label class="owner-manual-notes">Private rental notes<textarea name="message" maxlength="2000" rows="3"></textarea></label><div class="owner-request-actions"><button class="owner-primary" type="submit">Save Pickup Booking</button></div></form></details>
         <form id="owner-request-filters" class="workspace-form owner-booking-review"><label>View<select name="view"><option value="active">Active</option><option value="archived">Archived</option><option value="all">All Requests</option></select></label><label>Search stay requests<input name="search" type="search" placeholder="Name, reference, email, phone or room"></label>
         <label>Booking status<select name="status"><option value="">All statuses</option><option>pending</option><option>confirmed</option><option>declined</option><option>cancelled</option></select></label><label>Reservation channel<input name="source" placeholder="Exact source, e.g. Website"></label>
         <label>Stay from<input name="start" type="date"></label><label>Stay through<input name="end" type="date"></label><label>Archived on<input name="archived" type="date"></label><label>Requests per page<select name="size"><option>10</option><option selected>25</option><option>50</option></select></label><button type="submit">Apply filters</button></form>
@@ -183,6 +192,10 @@ export async function renderManage(container: HTMLElement): Promise<void> {
   const settingsArea = query<HTMLElement>('#owner-settings-area');
   const settingsForm = query<HTMLFormElement>('#owner-settings-form');
   const manualForm = query<HTMLFormElement>('#owner-manual-booking');
+  const pickupManualForm = query<HTMLFormElement>('#owner-pickup-manual-booking');
+  const resourceSwitcher = query<HTMLElement>('#owner-resource-switcher');
+  const kasagManualWrap = query<HTMLDetailsElement>('#owner-kasag-manual-wrap');
+  const pickupManualWrap = query<HTMLDetailsElement>('#owner-pickup-manual-wrap');
   const requestFilters=query<HTMLFormElement>('#owner-request-filters');
   const requestPrev=query<HTMLButtonElement>('#owner-requests-prev'),requestNext=query<HTMLButtonElement>('#owner-requests-next');
   const bulkArchive=query<HTMLButtonElement>('#owner-archive-selected'),bulkRestore=query<HTMLButtonElement>('#owner-restore-selected');
@@ -239,6 +252,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
   function hideOwnerContent(): void {
     workspace.hidden = true;
     workspace.replaceChildren();
+    resourceSwitcher.hidden = true;
     for (const panel of [calendarArea, requestsArea, settingsArea, integrationsArea]) panel.hidden = true;
   }
 
@@ -280,10 +294,12 @@ export async function renderManage(container: HTMLElement): Promise<void> {
       return;
     }
     authCard.hidden = false;
+    resourceSwitcher.hidden = false;
     calendarArea.hidden = true;
     requestsArea.hidden = false;
-    settingsArea.hidden = false;
-    integrationsArea.hidden = false;
+    settingsArea.hidden = activeResource === 'pickup';
+    integrationsArea.hidden = activeResource === 'pickup';
+    syncResourceUi();
     say('Loading availability…');
     try {
       const result = recoveryCalendar ?? await request('GET');
@@ -445,6 +461,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
     setAuthState('unauthenticated');
     nav.hidden = true;
     authCard.hidden = false;
+    resourceSwitcher.hidden = true;
     workspace.hidden = true;
     workspace.replaceChildren();
     notifications.clear();
@@ -531,9 +548,11 @@ export async function renderManage(container: HTMLElement): Promise<void> {
       if (followRequestLink&&id) filters.set('id',id);
       filters.set('offset',String(requestOffset));
       requestSize=Number(filters.get('size')||25);
+      if (activeResource === 'pickup') filters.set('resource', 'pickup');
       return adminFetch('/api/admin/booking-requests?'+filters.toString());
     }
-    return adminFetch('/api/admin/booking-requests', method, body);
+    const url = activeResource === 'pickup' ? '/api/admin/booking-requests?resource=pickup' : '/api/admin/booking-requests';
+    return adminFetch(url, method, body);
   }
 
   function drawNotification(card: HTMLElement, id: string): void {
@@ -665,9 +684,22 @@ export async function renderManage(container: HTMLElement): Promise<void> {
       dates.textContent = `${describe(booking.checkIn)} → ${describe(booking.checkOut)}`;
       const occupancy = document.createElement('p');
       occupancy.className = 'owner-request-guests';
-      const guests = booking.guests ?? 2;
-      const supplement = booking.extraGuestFeePhp ?? 0;
-      occupancy.textContent = `${guests} ${guests === 1 ? 'guest' : 'guests'} · ${supplement ? `PHP ${supplement.toLocaleString('en-PH')} extra guest fee (PHP 500/night)` : 'No extra guest fee'}`;
+      if (activeResource === 'pickup') {
+        const tierBadge = document.createElement('span');
+        tierBadge.className = `owner-pickup-pill owner-pickup-${booking.rateTier === 'guest' ? 'guest' : 'standard'}`;
+        tierBadge.textContent = booking.rateTier === 'guest' || booking.isMooncrabGuest ? 'Mooncrab Guest · ₱2,700/day' : 'Standard · ₱3,000/day';
+        occupancy.append(tierBadge);
+        if (booking.longTermNegotiable || (booking.days ?? 0) > 14) {
+          const ltBadge = document.createElement('span');
+          ltBadge.className = 'owner-pickup-pill owner-pickup-longterm';
+          ltBadge.textContent = '2+ Weeks · Negotiable';
+          occupancy.append(' ', ltBadge);
+        }
+      } else {
+        const guests = booking.guests ?? 2;
+        const supplement = booking.extraGuestFeePhp ?? 0;
+        occupancy.textContent = `${guests} ${guests === 1 ? 'guest' : 'guests'} · ${supplement ? `PHP ${supplement.toLocaleString('en-PH')} extra guest fee (PHP 500/night)` : 'No extra guest fee'}`;
+      }
       const email = document.createElement('a');
       email.className = 'owner-request-email';
       email.href = `mailto:${encodeURIComponent(booking.email)}`;
@@ -692,7 +724,9 @@ export async function renderManage(container: HTMLElement): Promise<void> {
       detail.className = 'owner-request-detail';
       const nights = Math.round((Date.parse(booking.checkOut) - Date.parse(booking.checkIn)) / 86400000);
       const submitted = Number.isFinite(Date.parse(booking.createdAt)) ? new Intl.DateTimeFormat('en', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(booking.createdAt)) : 'time unavailable';
-      detail.textContent = `${booking.room || 'KASAG'} · ${nights} nights · Submitted ${submitted}${booking.pricing?.totalPhp !== undefined ? ` · Estimated PHP ${booking.pricing.totalPhp.toLocaleString('en-PH')}` : ''}`;
+      detail.textContent = activeResource === 'pickup'
+        ? `Strada Pickup · ${nights} ${nights === 1 ? 'day' : 'days'} · Submitted ${submitted}${booking.pricing?.totalPhp !== undefined ? ` · Estimated PHP ${booking.pricing.totalPhp.toLocaleString('en-PH')}` : ''}`
+        : `${booking.room || 'KASAG'} · ${nights} nights · Submitted ${submitted}${booking.pricing?.totalPhp !== undefined ? ` · Estimated PHP ${booking.pricing.totalPhp.toLocaleString('en-PH')}` : ''}`;
       card.append(detail);
       if (booking.pricing?.discountPhp) {
         const promo = document.createElement('p'); promo.className='owner-hint';
@@ -709,12 +743,54 @@ export async function renderManage(container: HTMLElement): Promise<void> {
         ? `Policy ${booking.agreement.version}, ${booking.agreement.recordedBy === 'guest' ? 'accepted by guest' : 'recorded by host'} ${emailTime(booking.agreement.acceptedAt)}. ${localizedPolicy('en', booking.agreement.version).slice(0, 2).join(' ')}`
         : booking.agreement ? `Recorded policy version ${booking.agreement.version}.` : 'No acceptance of the current policy is recorded.'}`;
       card.append(policy);
-      if (!booking.manual) drawNotification(card, booking.id);
+      if (activeResource === 'pickup' && (booking.status === 'pending' || booking.status === 'confirmed')) {
+        const editPickup = document.createElement('details');
+        editPickup.className = 'owner-booking-review';
+        editPickup.innerHTML = `<summary>Edit pickup booking</summary><form class="workspace-form">
+          <label>Renter name<input name="name" required minlength="2" maxlength="100"></label>
+          <label>Email<input name="email" type="email" maxlength="254"></label>
+          <label>Phone<input name="phone" type="tel" maxlength="40"></label>
+          <label>Rate tier<select name="rateTier"><option value="standard">Standard · ₱3,000/day</option><option value="guest">Mooncrab Guest · ₱2,700/day</option></select></label>
+          <label>Pickup date<input name="checkIn" type="date" required></label>
+          <label>Return date<input name="checkOut" type="date" required></label>
+          <label>Agreed total (PHP)<input name="total" type="number" min="0" step="0.01"></label>
+          <label class="workspace-full">Notes<textarea name="message" rows="2" maxlength="2000"></textarea></label>
+          <button type="submit">Save pickup changes</button>
+        </form>`;
+        const editForm = editPickup.querySelector('form')!;
+        (editForm.elements.namedItem('name') as HTMLInputElement).value = booking.name;
+        (editForm.elements.namedItem('email') as HTMLInputElement).value = booking.email;
+        (editForm.elements.namedItem('phone') as HTMLInputElement).value = booking.phone ?? '';
+        (editForm.elements.namedItem('rateTier') as HTMLSelectElement).value = booking.rateTier === 'guest' || booking.isMooncrabGuest ? 'guest' : 'standard';
+        (editForm.elements.namedItem('checkIn') as HTMLInputElement).value = booking.checkIn;
+        (editForm.elements.namedItem('checkOut') as HTMLInputElement).value = booking.checkOut;
+        (editForm.elements.namedItem('total') as HTMLInputElement).value = booking.payment ? (booking.payment.totalCents / 100).toFixed(2) : String(booking.pricing?.totalPhp ?? '');
+        (editForm.elements.namedItem('message') as HTMLTextAreaElement).value = booking.message;
+        editForm.onsubmit = event => {
+          event.preventDefault();
+          const data = new FormData(editForm);
+          const totalRaw = String(data.get('total') || '').trim();
+          const totalCents = totalRaw ? centsFromInput(totalRaw) : null;
+          void actOnRequest(booking.id, 'edit', {
+            expectedUpdatedAt: booking.updatedAt,
+            name: String(data.get('name')).trim(),
+            email: String(data.get('email')).trim(),
+            phone: String(data.get('phone')).trim(),
+            rateTier: String(data.get('rateTier')),
+            checkIn: String(data.get('checkIn')),
+            checkOut: String(data.get('checkOut')),
+            message: String(data.get('message')).trim(),
+            ...(totalCents !== null ? { payment: { totalCents, receivedCents: booking.payment?.receivedCents ?? null } } : {}),
+          });
+        };
+        card.append(editPickup);
+      }
+      if (!booking.manual && activeResource === 'kasag') drawNotification(card, booking.id);
       if (booking.phone) {
         const phone = document.createElement('a'); phone.href = `tel:${booking.phone}`; phone.className = 'owner-request-email'; phone.textContent = `${booking.phone}${booking.whatsapp ? ' · WhatsApp available' : ''}`; card.append(phone);
       }
       if (booking.status === 'pending') {
-        if (booking.pricing && !booking.manual) {
+        if (activeResource === 'kasag' && booking.pricing && !booking.manual) {
           const edit = document.createElement('details'); edit.className='owner-booking-review';
           edit.innerHTML='<summary>Adjust promotional quote</summary><form class="workspace-form"><label>Promo codes (comma separated)<input name="codes" maxlength="75"></label><label>Additional discount (PHP)<input name="discount" type="number" min="0" step="0.01"></label><label class="workspace-full">Reason for the change<input name="reason" maxlength="400" required></label><button type="submit">Save adjusted quote</button></form>';
           const priceForm=edit.querySelector('form')!;
@@ -763,7 +839,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
         review.onsubmit = event => {
           event.preventDefault();
           const payment = amounts.read();
-          if (agreed.checked && payment) void actOnRequest(booking.id, 'confirm', { payment, sendEmail: sendEmail.checked });
+          if (agreed.checked && payment) void actOnRequest(booking.id, 'confirm', { payment, sendEmail: sendEmail.checked, ...(activeResource === 'pickup' ? { expectedUpdatedAt: booking.updatedAt } : {}) });
         };
         decline.addEventListener('click', () => {
           const dialog = document.createElement('dialog');
@@ -812,18 +888,19 @@ export async function renderManage(container: HTMLElement): Promise<void> {
         const cancel = document.createElement('button');
         cancel.type = 'button';
         cancel.className = 'owner-request-cancel';
-        cancel.textContent = 'Cancel confirmed stay';
+        cancel.textContent = activeResource === 'pickup' ? 'Cancel confirmed rental' : 'Cancel confirmed stay';
         cancel.disabled = true;
         agreed.addEventListener('change', () => { cancel.disabled = !agreed.checked || requestsBusy; });
         cancel.addEventListener('click', () => { if (agreed.checked) void actOnRequest(booking.id, 'cancel'); });
         card.append(note, agreement, cancel);
       }
-      drawConfirmation(card, booking);
+      if (activeResource === 'kasag') drawConfirmation(card, booking);
       requestsList.append(card);
     }
   }
 
   async function loadRequestNotifications(): Promise<void> {
+    if (activeResource === 'pickup') return;
     const generation = sessionCheck;
     const ids = bookingRequests.map(booking => booking.id).filter(id => /^[0-9a-f-]{36}$/i.test(id));
     if (!ids.length) return;
@@ -844,7 +921,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
     for (const card of requestsList.querySelectorAll<HTMLElement>('.owner-request')) {
       const booking = bookingRequests.find(row => row.id === card.dataset.request);
       if (!booking) continue;
-      if (!booking.manual) drawNotification(card, booking.id);
+      if (!booking.manual && activeResource === 'kasag') drawNotification(card, booking.id);
       drawConfirmation(card, booking);
     }
   }
@@ -967,12 +1044,13 @@ export async function renderManage(container: HTMLElement): Promise<void> {
     return saveBookingChange('POST', payload, 'Saving reservation…', result => `Reservation saved as ${(result.request as BookingRequest).status}.${confirmationResult(result)}`);
   }
 
-  async function actOnRequest(id: string, action: 'confirm' | 'decline' | 'cancel' | 'payment' | 'adjust-price', extra: Record<string, unknown> = {}): Promise<void> {
+  async function actOnRequest(id: string, action: 'confirm' | 'decline' | 'cancel' | 'payment' | 'adjust-price' | 'edit', extra: Record<string, unknown> = {}): Promise<void> {
     await saveBookingChange('PATCH', { id, action, ...extra }, 'Updating reservation…', result => {
       if (action === 'confirm') return `Stay confirmed and dates blocked.${confirmationResult(result)}`;
+      if (action === 'edit') return 'Pickup booking updated.';
       if (action === 'cancel') {
         const email = result.cancellationEmail;
-        return `Stay cancelled. Any dates still blocked by a calendar or manual block remain unavailable.${email ? ` Cancellation email: ${emailStatus[String(email)] ?? 'Check Email Automations'}.` : ''}`;
+        return `${activeResource === 'pickup' ? 'Pickup rental' : 'Stay'} cancelled. Any dates still blocked by a calendar or manual block remain unavailable.${email ? ` Cancellation email: ${emailStatus[String(email)] ?? 'Check Email Automations'}.` : ''}`;
       }
       if (action === 'adjust-price') return 'Adjusted quote saved. Review the new total with the guest before confirming.';
       return action === 'payment' ? 'Payment details saved.' : `Request declined.${result.declineEmail ? ` ${emailStatus[String(result.declineEmail)] ?? 'Check email status in the booking.'}.` : ''}`;
@@ -980,7 +1058,8 @@ export async function renderManage(container: HTMLElement): Promise<void> {
   }
 
   async function request(method: 'GET' | 'PATCH', body?: unknown): Promise<CalendarResponse> {
-    const response = await fetch('/api/admin/availability', {
+    const endpoint = activeResource === 'pickup' ? '/api/admin/availability?resource=pickup' : '/api/admin/availability';
+    const response = await fetch(endpoint, {
       method, cache: 'no-store',
       credentials: 'same-origin',
       headers: { ...authHeaders(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -1027,7 +1106,7 @@ export async function renderManage(container: HTMLElement): Promise<void> {
       const button = document.createElement('button');
       button.type = 'button';
       const number=document.createElement('span'); number.textContent=String(day); button.append(number);
-      if(sources.length) { const label=document.createElement('small'); label.className='owner-day-source'; label.textContent=sources.length>1?'Multiple':sources[0]==='booking'?'Booking':sources[0]==='direct'?'Direct':'Airbnb'; button.append(label); }
+      if(sources.length) { const label=document.createElement('small'); label.className='owner-day-source'; const s = sources[0]; label.textContent=sources.length>1?'Multiple':s==='booking'?'Booking':s==='direct'?'Direct':s==='guest'?'Guest':s==='standard'?'Standard':s==='maintenance'?'Maint.':'Airbnb'; button.append(label); }
       if(detail.notes) { const marker=document.createElement('span'); marker.className='owner-day-note'; marker.setAttribute('aria-hidden','true'); marker.textContent='✎'; button.append(marker); }
       button.dataset.date = key;
       button.className = `owner-day${blocked ? ' owner-day-blocked' : ''}${confirmed ? ' owner-day-confirmed' : ''}${imported ? ' owner-day-imported' : ''}${pending ? ' owner-day-pending' : ''}${edited ? ' owner-day-edited' : ''}${selectedDate===key?' owner-day-selected':''}${key<today?' owner-day-past':''}`;
@@ -1090,14 +1169,130 @@ export async function renderManage(container: HTMLElement): Promise<void> {
   function drawOverview(): void {
     const overview = query<HTMLElement>('#owner-overview');
     overview.replaceChildren();
-    const values = [
-      [requestsLoaded ? pendingCount : '—', 'Pending requests'],
-      [requestsLoaded ? upcomingCount : '—', 'Upcoming stays'],
-      [[...savedDates].filter(date => date >= today).length, 'Manual blocked nights'],
-      [[...importedDates].filter(date => date >= today).length, 'Imported nights'],
-    ];
+    const values = activeResource === 'pickup'
+      ? [
+          [requestsLoaded ? pendingCount : '—', 'Pending pickup requests'],
+          [requestsLoaded ? upcomingCount : '—', 'Upcoming rentals'],
+          [[...savedDates].filter(date => date >= today).length, 'Manual blocked days'],
+          [[...confirmedDates].filter(date => date >= today).length, 'Confirmed rental days'],
+        ]
+      : [
+          [requestsLoaded ? pendingCount : '—', 'Pending requests'],
+          [requestsLoaded ? upcomingCount : '—', 'Upcoming stays'],
+          [[...savedDates].filter(date => date >= today).length, 'Manual blocked nights'],
+          [[...importedDates].filter(date => date >= today).length, 'Imported nights'],
+        ];
     for (const [value, label] of values) { const card = document.createElement('div'); const number = document.createElement('strong'); number.textContent = String(value); const text = document.createElement('span'); text.textContent = String(label); card.append(number, text); overview.append(card); }
   }
+
+  function syncResourceUi(): void {
+    const isPickup = activeResource === 'pickup';
+    resourceSwitcher.querySelectorAll<HTMLButtonElement>('[data-resource]').forEach(btn => {
+      const active = btn.dataset.resource === activeResource;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    query<HTMLElement>('#owner-calendar-title').textContent = isPickup ? 'Owner calendar · Strada Pickup (2023 Mitsubishi Strada GLS)' : 'Owner calendar · KASAG';
+    query<HTMLElement>('#owner-requests-title').textContent = isPickup ? 'Pickup requests' : 'Stay requests';
+    query<HTMLElement>('#owner-requests-intro').textContent = isPickup
+      ? 'Manage 2023 Mitsubishi Strada GLS rental requests. Confirming blocks the pickup dates on /pickup immediately.'
+      : 'Pending requests leave dates open. Agree the accommodation total and record any payment you’ve verified. Confirming blocks the dates and queues an official email for website reservations.';
+    query<HTMLElement>('#owner-legend-imported').hidden = isPickup;
+    query<HTMLElement>('#owner-initialize-area span').textContent = isPickup
+      ? 'I have checked all existing pickup rentals and blocked their dates. Publish this calendar for guests.'
+      : 'I have checked all existing reservations and blocked their dates. Publish this calendar for guests.';
+    kasagManualWrap.hidden = isPickup;
+    pickupManualWrap.hidden = !isPickup;
+    if (authenticated && !activePage()) {
+      settingsArea.hidden = isPickup;
+      integrationsArea.hidden = isPickup;
+    }
+    const sourceSelect = query<HTMLSelectElement>('#owner-date-source');
+    const options = isPickup
+      ? [['', 'Not specified'], ['guest', 'Mooncrab guest (₱2,700/day)'], ['standard', 'Standard rate (₱3,000/day)'], ['direct', 'Direct booking'], ['maintenance', 'Maintenance / owner use']]
+      : [['', 'Not specified'], ['airbnb', 'Airbnb'], ['booking', 'Booking.com'], ['direct', 'Direct booking']];
+    sourceSelect.replaceChildren(...options.map(([value, text]) => new Option(text, value)));
+  }
+
+  async function switchResource(next: 'kasag' | 'pickup'): Promise<void> {
+    if (next === activeResource || busy || requestsBusy || !authenticated) return;
+    if (changeCount() > 0 && !confirm('Discard your unsaved calendar changes?')) return;
+    activeResource = next;
+    additions.clear();
+    removals.clear();
+    pendingDetails.clear();
+    selectedDate = null;
+    query<HTMLElement>('#owner-date-editor').hidden = true;
+    requestOffset = 0;
+    requestFilters.reset();
+    manualForm.reset();
+    pickupManualForm.reset();
+    kasagManualWrap.open = false;
+    pickupManualWrap.open = false;
+    syncResourceUi();
+    say(`Loading ${next === 'pickup' ? 'Strada Pickup' : 'KASAG'} calendar…`);
+    try {
+      const result = await request('GET');
+      setCalendar(result);
+      calendarArea.hidden = false;
+      draw();
+      say(`${next === 'pickup' ? 'Strada Pickup' : 'KASAG'} calendar loaded.`);
+    } catch (error) {
+      say(error instanceof Error ? error.message : 'Availability could not be loaded.', true);
+    }
+    void loadRequests();
+  }
+
+  resourceSwitcher.addEventListener('click', event => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-resource]');
+    if (!btn) return;
+    const next = btn.dataset.resource === 'pickup' ? 'pickup' : 'kasag';
+    void switchResource(next);
+  });
+
+  const updatePickupManualSuggestedTotal = () => {
+    const checkInVal = (pickupManualForm.elements.namedItem('checkIn') as HTMLInputElement).value;
+    const checkOutVal = (pickupManualForm.elements.namedItem('checkOut') as HTMLInputElement).value;
+    const tierVal = (pickupManualForm.elements.namedItem('rateTier') as HTMLSelectElement).value;
+    const totalEl = pickupManualForm.elements.namedItem('total') as HTMLInputElement;
+    if (!checkInVal || !checkOutVal || checkOutVal <= checkInVal) return;
+    const days = Math.round((Date.parse(checkOutVal) - Date.parse(checkInVal)) / 86400000);
+    if (days >= 1 && days <= 90) {
+      totalEl.value = String(days * (tierVal === 'guest' ? 2700 : 3000));
+    }
+  };
+  pickupManualForm.querySelector('[name="checkIn"]')?.addEventListener('change', updatePickupManualSuggestedTotal);
+  pickupManualForm.querySelector('[name="checkOut"]')?.addEventListener('change', updatePickupManualSuggestedTotal);
+  pickupManualForm.querySelector('[name="rateTier"]')?.addEventListener('change', updatePickupManualSuggestedTotal);
+  let pickupManualId = crypto.randomUUID();
+  pickupManualForm.addEventListener('input', () => { pickupManualId = crypto.randomUUID(); });
+  pickupManualForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const fields = new FormData(pickupManualForm);
+    const totalCents = centsFromInput(String(fields.get('total') || ''));
+    const receivedRaw = String(fields.get('received') || '').trim();
+    const receivedCents = receivedRaw ? centsFromInput(receivedRaw) : null;
+    if (totalCents === null) { requestsStatus.textContent = 'Enter a valid agreed rental total.'; return; }
+    const saved = await saveManual({
+      resource: 'pickup',
+      room: 'STRADA',
+      name: String(fields.get('name')).trim(),
+      email: String(fields.get('email')).trim(),
+      phone: String(fields.get('phone')).trim(),
+      checkIn: String(fields.get('checkIn')),
+      checkOut: String(fields.get('checkOut')),
+      rateTier: String(fields.get('rateTier')),
+      source: String(fields.get('source')),
+      status: String(fields.get('status')),
+      message: String(fields.get('message')).trim(),
+      payment: { totalCents, receivedCents },
+      idempotencyKey: pickupManualId,
+    });
+    if (saved) {
+      pickupManualForm.reset();
+      pickupManualId = crypto.randomUUID();
+    }
+  });
 
   function applyRange(block: boolean): void {
     const from = query<HTMLInputElement>('#owner-range-start').value;

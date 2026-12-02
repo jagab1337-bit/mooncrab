@@ -1,0 +1,112 @@
+.pickup-vehicle-photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  height: 260px;
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+.pickup-vehicle-photos .photo-link {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.pickup-vehicle-photos picture,
+.pickup-vehicle-photos img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pickup-guest-toggle {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  margin-bottom: 20px !important;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-media, 10px);
+  background: var(--surface-alt);
+  cursor: pointer;
+}
+.pickup-guest-toggle input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--cocoa);
+}
+.pickup-guest-toggle strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--cocoa);
+  line-height: 1.4;
+}
+.pickup-guest-toggle small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+.pickup-rate-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--line);
+  background: var(--surface-sage);
+  color: var(--sage-ink);
+  font: 500 11px/1.3 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.pickup-longterm-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-btn, 8px);
+  border: 1px solid var(--line);
+  background: var(--cream);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.pickup-longterm-banner {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-btn, 8px);
+  border: 1px solid var(--sage);
+  border-left: 3px solid var(--sage-ink);
+  background: var(--surface-sage);
+  color: var(--cocoa);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.pickup-longterm-banner strong {
+  display: block;
+  font: 500 11px/1.3 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sage-ink);
+  margin-bottom: 4px;
+}
+
+@media (max-width: 1050px) {
+  .pickup-vehicle-photos {
+    height: 100%;
+    min-height: 280px;
+  }
+}
+@media (max-width: 820px) {
+  .pickup-vehicle-photos {
+    height: 240px;
+    min-height: 0;
+  }
+}

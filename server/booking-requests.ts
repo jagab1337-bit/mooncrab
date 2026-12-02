@@ -22,6 +22,7 @@ import type { Redemption } from './coupons.ts';
 import { analyticsDay } from './analytics.ts';
 import { bookingPage, changeBookingArchive } from './booking-archive.ts';
 import { isLocale } from '../shared/locale-data.ts';
+import { handleAdminPickupRequests, handlePublicPickupRequest } from './pickup-bookings.ts';
 
 const REQUEST_PREFIX = BOOKING_RECORD_PREFIX;
 const REQUEST_INDEX = 'mooncrab:requests';
@@ -346,6 +347,10 @@ export function createBookingRequestHandler(options: EmailOptions = {}) {
       return;
     }
     const policy = req.body as Record<string, unknown> | undefined;
+    if (policy?.resource === 'pickup' || policy?.room === 'STRADA') {
+      await handlePublicPickupRequest(req, res, env, command, now());
+      return;
+    }
     if (policy?.policyAccepted !== true || policy.policyVersion !== DIRECT_POLICY.version) {
       res.status(400).json({ error: 'Review and agree to the current booking and cancellation policy before submitting. Refresh the page if the policy changed.' });
       return;
@@ -501,6 +506,11 @@ export function createAdminBookingRequestsHandler(options: EmailOptions = {}) {
     }
     if (!await authorizeAdmin(req, env, command)) { res.status(401).json({ error: 'Unauthorized.' }); return; }
     if (!configured(env)) { unavailable(res); return; }
+    const bodyPreview = req.body as Record<string, unknown> | undefined;
+    if (req.query?.resource === 'pickup' || bodyPreview?.resource === 'pickup' || bodyPreview?.room === 'STRADA') {
+      await handleAdminPickupRequests(req, res, { ...options, env, command, now }, command, now());
+      return;
+    }
     try {
       if (req.method === 'GET') {
         if (req.query?.view !== undefined || req.query?.id !== undefined) {await bookingPage(req,command,res,now(),safeRecord);return;}

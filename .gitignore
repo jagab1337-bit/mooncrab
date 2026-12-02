@@ -7,3 +7,7 @@ dist/
 playwright-report/
 test-results/
 *.log
+*.MOV
+*.mov
+*.HEIC
+*.heic
