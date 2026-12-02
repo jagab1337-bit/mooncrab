@@ -63,7 +63,7 @@ test('homepage carousel arrows, photo thumbnails and keyboard controls loop clea
 test('explore carousel auto-plays every 5s, loops 08 -> 01, pauses on hover/manual click, and respects reduced motion', async ({ page }) => {
   const fixedTime = new Date('2026-12-02T12:00:00Z');
   await page.clock.install({ time: fixedTime });
-  await page.clock.pauseAt(fixedTime);
+  await page.clock.pauseAt(fixedTime.getTime() + 1000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
   const root = carousel(page);
@@ -117,7 +117,7 @@ test.describe('phone carousel', () => {
 test('reduced-motion navigation remains aligned and disables auto-play', async ({ page }) => {
   const fixedTime = new Date('2026-12-02T12:00:00Z');
   await page.clock.install({ time: fixedTime });
-  await page.clock.pauseAt(fixedTime);
+  await page.clock.pauseAt(fixedTime.getTime() + 1000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 768, height: 1000 });
   await page.goto('/');

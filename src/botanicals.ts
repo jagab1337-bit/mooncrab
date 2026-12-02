@@ -211,9 +211,6 @@ function createScene(preset: keyof typeof SCENE_PRESETS, tone: 'sage' | 'warm' |
 }
 
 export function mountTropicalBotanicals(): void {
-  // Keep admin workspace distraction-free; decorate all public guest-facing pages.
-  if (document.querySelector('.manage-root')) return;
-
   const targets: Array<{ selector: string; preset: keyof typeof SCENE_PRESETS; tone: 'sage' | 'warm' | 'dark'; bleed?: boolean }> = [
     { selector: '.hero', preset: 'hero', tone: 'sage', bleed: true },
     { selector: '.room-section', preset: 'bandA', tone: 'dark' },
@@ -228,6 +225,7 @@ export function mountTropicalBotanicals(): void {
     { selector: '.houserules-main', preset: 'tallPage', tone: 'sage', bleed: true },
     { selector: '.explore-index', preset: 'tallPage', tone: 'sage', bleed: true },
     { selector: '.explore-article', preset: 'tallPage', tone: 'warm' },
+    { selector: '.manage-root', preset: 'tallPage', tone: 'sage', bleed: true },
     { selector: '.guide-booking', preset: 'bandB', tone: 'dark' },
     { selector: '.footer', preset: 'footer', tone: 'warm', bleed: true },
   ];

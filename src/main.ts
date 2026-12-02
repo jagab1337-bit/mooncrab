@@ -196,7 +196,10 @@ const ownerPath = location.pathname.replace(/\/+$/, '');
 if (ownerPath === '/manage' || ownerPath === '/admin' || ownerPath.startsWith('/admin/')) {
   document.title = 'Owner dashboard — Mooncrab Siargao';
   app.innerHTML = `${header()}<main id="main" class="manage-root"></main>${footer()}`;
-  void import('./manage.ts').then(module => module.renderManage(document.querySelector('#main')!));
+  void import('./manage.ts').then(module => {
+    module.renderManage(document.querySelector('#main')!);
+    mountTropicalBotanicals();
+  });
 } else if (ownerPath === '/houserules') renderHouseRules(app);
 else if (ownerPath === '/pickup') renderPickupBooking(app);
 else if (location.pathname.startsWith('/explore-siargao')) renderExplore(app, location.pathname);

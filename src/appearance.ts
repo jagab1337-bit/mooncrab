@@ -66,6 +66,7 @@ export function mountAppearance() {
   for (const menu of menus) {
     menu.addEventListener('toggle', () => { if (menu.open) for (const other of menus) { if (other !== menu) other.open = false; } });
     menu.addEventListener('keydown', event => { if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary')?.focus(); } });
+    menu.querySelectorAll('.nav-drawer-panel a').forEach(link => { link.addEventListener('click', () => { menu.open = false; }); });
   }
   document.addEventListener('click', event => {
     if (!(event.target instanceof Node)) return;
