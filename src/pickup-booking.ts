@@ -7,6 +7,7 @@ import { CONTACTS, DEFAULT_CONFIG, escapeHtml, externalArrow, getPublicConfig } 
 import { arrow, book, footer, header, icon } from './site.ts';
 import { track } from './analytics.ts';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
+import { renderContactCard } from './contact-card.ts';
 import './pickup-booking.css';
 
 function todayInManila(): string {
@@ -133,6 +134,7 @@ export function renderPickupBooking(app: HTMLElement): void {
         </form>
       </section>
     </div>
+    ${renderContactCard('pickup')}
   </main>${footer()}`;
 
   const today = todayInManila();
