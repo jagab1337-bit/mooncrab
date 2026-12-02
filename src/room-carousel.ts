@@ -2,12 +2,12 @@ import './room-carousel.css';
 import { escapeHtml } from './business.ts';
 
 export const roomPhotos = [
-  { name:'room-entry', title:'Come in. Make yourself at home.', label:'The welcome', alt:'The view into KASAG through its red door' },
-  { name:'bedroom-wide', title:'Your own little island room.', label:'The bedroom', alt:'KASAG’s wooden bed, fresh linens, and leaf wall hanging' },
-  { name:'kitchen', title:'A kitchen for slow mornings', label:'The kitchen', alt:'The shared kitchen and wooden dining table beside KASAG' },
-  { name:'bathroom', title:'Your own bathroom and hot shower', label:'The bathroom', alt:'KASAG’s private bathroom with a hot shower' },
-  { name:'workspace', title:'A quiet corner, just for you', label:'Your quiet corner', alt:'A wooden desk beneath a woven mirror beside the bedroom curtains' },
-  { name:'room-greenery', title:'A little green, right outside', label:'A greener view', alt:'Green tropical leaves framing the view into KASAG’s bedroom' },
+  { name:'room-entry', title:'Come in. Make yourself at home.', label:'The welcome', alt:'Entrance through the red door into KASAG private room at Moon Crab Siargao in General Luna' },
+  { name:'bedroom-wide', title:'Your own little island room.', label:'The bedroom', alt:'KASAG private room in General Luna, Siargao with wooden bed, fresh linens, and leaf wall hanging' },
+  { name:'kitchen', title:'A kitchen for slow mornings', label:'The kitchen', alt:'Shared kitchen and wooden dining table beside KASAG at Moon Crab Hostel Siargao' },
+  { name:'bathroom', title:'Your own bathroom and hot shower', label:'The bathroom', alt:'Private en suite bathroom with hot shower in KASAG room at Moon Crab Siargao' },
+  { name:'workspace', title:'A quiet corner, just for you', label:'Your quiet corner', alt:'Wooden desk beneath a woven mirror inside KASAG private room in General Luna, Siargao' },
+  { name:'room-greenery', title:'A little green, right outside', label:'A greener view', alt:'Tropical greenery framing the view into KASAG bedroom at Moon Crab Hostel, General Luna' },
 ];
 
 const chevron = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';

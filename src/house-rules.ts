@@ -1,6 +1,7 @@
 import './house-rules.css';
 import { CONTACTS, externalArrow } from './business.ts';
 import { arrow, footer, header } from './site.ts';
+import { applyRouteSeo } from './seo.ts';
 
 interface HouseRule {
   num: string;
@@ -89,7 +90,7 @@ export function renderBookingHouseRulesCallout(): string {
 }
 
 export function renderHouseRules(app: HTMLElement): void {
-  document.title = 'House Rules & Care Guide — Moon Crab Siargao';
+  applyRouteSeo('/houserules');
   app.innerHTML = `${header()}<main id="main" class="houserules-main wrap">
     <header class="houserules-hero">
       <p class="eyebrow">MOON CRAB HOSTEL · SIARGAO</p>

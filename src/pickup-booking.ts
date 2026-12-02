@@ -1,10 +1,12 @@
 import { DIRECT_POLICY } from '../shared/booking-terms.ts';
 import { calculatePickupPricing, PICKUP_RATES, type PickupPricingSnapshot } from '../shared/pickup-pricing.ts';
 import { formatPhp } from '../shared/pricing.ts';
+import { PICKUP_FAQS } from '../shared/seo.ts';
 import { currentLanguage, translatePage } from './appearance.ts';
 import { phoneFields } from './booking-ui.ts';
 import { CONTACTS, DEFAULT_CONFIG, escapeHtml, externalArrow, getPublicConfig } from './business.ts';
 import { arrow, book, footer, header, icon } from './site.ts';
+import { applyRouteSeo } from './seo.ts';
 import { track } from './analytics.ts';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
 import { renderContactCard } from './contact-card.ts';
@@ -21,34 +23,55 @@ const dateLabel = (value: string) =>
   new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${value}T00:00:00Z`));
 
+function renderPickupFaq(): string {
+  const items = PICKUP_FAQS.map(
+    (item, index) =>
+      `<details${index === 0 ? ' open' : ''}><summary>${escapeHtml(item.question)}<span aria-hidden="true">+</span></summary><div><p>${item.answerHtml ?? escapeHtml(item.answer)}</p></div></details>`,
+  ).join('');
+  return `<section class="pickup-faq-section" id="pickup-faq" aria-labelledby="pickup-faq-title">
+    <div class="details-grid">
+      <div class="details-heading">
+        <p class="eyebrow">SIARGAO CAR &amp; PICKUP RENTAL FAQ</p>
+        <h2 id="pickup-faq-title">Good to know before <em>you drive.</em></h2>
+        <p>Quick answers about renting our red 2023 Mitsubishi Strada GLS in General Luna, Sayak Airport transfers, and long-term island rates.</p>
+        <div class="pickup-faq-links">
+          <a class="text-link" href="${book}">Book KASAG to unlock ₱2,700/day ${arrow}</a>
+          <a class="under-link" data-contact="whatsappUrl" href="${CONTACTS.whatsappUrl}" target="_blank" rel="noopener noreferrer">Message us on WhatsApp ${externalArrow}</a>
+        </div>
+      </div>
+      <div class="faq">${items}</div>
+    </div>
+  </section>`;
+}
+
 export function renderPickupBooking(app: HTMLElement): void {
-  document.title = 'Reserve the Red Pickup — 2023 Mitsubishi Strada GLS | Moon Crab Siargao';
+  applyRouteSeo('/pickup');
   app.innerHTML = `${header()}<main id="main" class="booking-main pickup-booking-main wrap">
     <div class="booking-heading">
-      <div><p class="eyebrow">SELF-DRIVE ISLAND PICKUP · SIARGAO</p><h1>Your island ride,<br><em>your own pace.</em></h1></div>
-      <p>Choose your dates for our red 2023 Mitsubishi Strada GLS.<br>We’ll confirm availability and help you hit the road.</p>
+      <div><p class="eyebrow">SIARGAO CAR &amp; PICKUP TRUCK RENTAL · GENERAL LUNA</p><h1>Siargao self-drive<br><em>pickup rental.</em></h1></div>
+      <p>Rent our red 2023 Mitsubishi Strada GLS in General Luna, Siargao.<br>₱3,000/day standard, ₱2,700/day for Moon Crab guests, and negotiable rates for over 1 week.</p>
     </div>
     <div class="booking-layout">
       <div class="booking-sidebar">
         <aside class="booking-room pickup-vehicle-card">
           <div class="pickup-vehicle-photos">
             <a class="photo-link" href="/images/full/pickup-ocean.webp" data-photo-viewer data-caption="Red 2023 Mitsubishi Strada GLS along the Siargao coast">
-              <picture><source srcset="/images/pickup-ocean.webp" type="image/webp"><img class="pickup-img-ocean" src="/images/pickup-ocean.jpg" alt="Red 2023 Mitsubishi Strada GLS parked along the Siargao coastal road" width="576" height="1024"></picture>
+              <picture><source srcset="/images/pickup-ocean.webp" type="image/webp"><img class="pickup-img-ocean" src="/images/pickup-ocean.jpg" alt="Red 2023 Mitsubishi Strada GLS self-drive pickup truck for rent in General Luna, Siargao" width="576" height="1024" fetchpriority="high"></picture>
               <span class="photo-link-hint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg><span>View full photo</span></span>
             </a>
             <a class="photo-link" href="/images/full/pickup-tropical.webp" data-photo-viewer data-caption="Red 2023 Mitsubishi Strada GLS surrounded by Siargao palms">
-              <picture><source srcset="/images/pickup-tropical.webp" type="image/webp"><img class="pickup-img-tropical" src="/images/pickup-tropical.jpg" alt="Red 2023 Mitsubishi Strada GLS on a palm-lined road in Siargao" width="1080" height="1440"></picture>
+              <picture><source srcset="/images/pickup-tropical.webp" type="image/webp"><img class="pickup-img-tropical" src="/images/pickup-tropical.jpg" alt="Red 2023 Mitsubishi Strada GLS car rental on a palm-lined road in General Luna, Siargao" width="1080" height="1440"></picture>
               <span class="photo-link-hint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg><span>View full photo</span></span>
             </a>
           </div>
           <div class="booking-room-info">
-            <p class="eyebrow">2023 MITSUBISHI STRADA GLS</p>
-            <h2>Red Pickup</h2>
-            <p>Self-drive island rental · General Luna pickup</p>
+            <p class="eyebrow">CAR RENTAL GENERAL LUNA · SIARGAO</p>
+            <h2>2023 Mitsubishi Strada GLS</h2>
+            <p>Red 4x2 self-drive pickup truck · General Luna handover</p>
             <ul>
-              <li>${icon('clock')} Minimum 1 day · up to 90 days per request</li>
-              <li>${icon('people')} Spacious 4-door crew cab + rear cargo bed</li>
-              <li>${icon('pin')} Handover in General Luna, Siargao</li>
+              <li>${icon('clock')} Minimum 1 day · long-term car rental up to 90 days</li>
+              <li>${icon('people')} Spacious 4-door crew cab + rear cargo bed for boards &amp; luggage</li>
+              <li>${icon('pin')} General Luna handover · ₱350/person Sayak Airport (IAO) transfer</li>
             </ul>
             <div class="published-rates">
               <div><strong>₱3,000</strong><small>per day · standard</small></div>
@@ -56,19 +79,19 @@ export function renderPickupBooking(app: HTMLElement): void {
               <div><strong>Negotiable</strong><small>more than 1 week</small></div>
             </div>
             <div class="monthly-inclusions">
-              <strong>Long-term rentals (over 1 week)</strong>
-              Renting for more than 1 week? Rates are negotiable—message us for a custom long-term deal.
+              <strong>Long-term car rental in Siargao (over 1 week)</strong>
+              Renting for more than 1 week? Rates are negotiable—select your dates and message us for a custom long-term deal.
             </div>
             <div class="rate-note">
-              <strong>Staying at Moon Crab?</strong>
-              <p>Moon Crab Hostel guests enjoy an exclusive rate of ₱2,700 per day. Guest booking verification applies upon confirmation.</p>
+              <strong>Staying at Moon Crab Siargao?</strong>
+              <p>Book our KASAG private room in General Luna to unlock the exclusive ₱2,700/day guest rate (save ₱300/day off standard). Guest booking verification applies upon confirmation.</p>
+              <a class="under-link pickup-book-room-link" href="${book}">Book KASAG to unlock ₱2,700/day ${arrow}</a>
             </div>
             <div class="deposit-note">
               <span class="eyebrow">RESERVING YOUR DATES</span>
               <strong>50% deposit, after confirmation.</strong>
               <p>We’ll confirm vehicle availability and your final rental total on WhatsApp before sending bank transfer or QR details.</p>
             </div>
-            <a class="under-link" href="${book}">Looking for KASAG room dates? ${arrow}</a>
           </div>
         </aside>
         ${renderContactCard('pickup')}
@@ -79,7 +102,7 @@ export function renderPickupBooking(app: HTMLElement): void {
           <div class="calendar-intro">
             <p class="eyebrow">01 / CHOOSE YOUR RENTAL DATES</p>
             <h2 id="pickup-calendar-title">When do you need the pickup?</h2>
-            <p>Select your pickup date, then your return date. Rent for 1 day or longer, and see your live rate estimate below.</p>
+            <p>Select your pickup date, then your return date. Rent a car in Siargao for 1 day or longer, and see your live rate estimate below.</p>
           </div>
           <div class="calendar-controls">
             <button type="button" class="icon-button" id="prev-month" aria-label="Previous month">←</button>
@@ -137,6 +160,7 @@ export function renderPickupBooking(app: HTMLElement): void {
         </form>
       </section>
     </div>
+    ${renderPickupFaq()}
   </main>${footer()}`;
 
   const today = todayInManila();

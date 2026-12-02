@@ -48,8 +48,12 @@
       "destination": "/houserules.html"
     },
     {
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
       "source": "/admin/:path*",
-      "destination": "/index.html"
+      "destination": "/admin.html"
     },
     {
       "source": "/explore-siargao/:path*",
@@ -58,7 +62,15 @@
   ],
   "headers": [
     {
+      "source": "/admin",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
       "source": "/admin/:path*",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/houserules",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {

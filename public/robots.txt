@@ -1,6 +1,8 @@
 User-agent: *
 Allow: /
+Disallow: /admin
 Disallow: /manage
 Disallow: /api/
 Disallow: /email-signature/
+
 Sitemap: https://mooncrabsiargao.com/sitemap.xml

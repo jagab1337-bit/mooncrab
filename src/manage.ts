@@ -35,10 +35,13 @@ export async function renderManage(container: HTMLElement): Promise<void> {
   let notifications = new Map<string, NotificationJob>();
   const confirmations = new Map<string, NotificationJob>();
   const communications = new Map<string, Communication[]>();
-  const robots = document.createElement('meta');
-  robots.name = 'robots';
+  let robots = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+  if (!robots) {
+    robots = document.createElement('meta');
+    robots.name = 'robots';
+    document.head.append(robots);
+  }
   robots.content = 'noindex, nofollow';
-  document.head.append(robots);
   document.title = 'Manage KASAG availability — Moon Crab Siargao';
 
   const parts = new Intl.DateTimeFormat('en-CA', {
