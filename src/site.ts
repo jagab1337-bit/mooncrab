@@ -9,6 +9,7 @@ import { renderRoomCarousel } from './room-carousel.ts';
 export const home = '/';
 export const book = '/booking';
 export const pickup = '/pickup';
+const kasagRoomHdr = '/videos/kasag-tour-hdr.mp4';
 const kasagRoomVideo = '/videos/kasag-tour.mp4';
 const kasagRoomPoster = '/images/kasag-tour-poster.webp';
 const kasagRoomDescription = 'A tour of Moon Crab Siargao, from the entrance to the KASAG bedroom and shared kitchen';
@@ -46,7 +47,7 @@ const kasagHero = `<div class="hero-media-pair">
     <div class="hero-video-frame hero-card-frame">
       <img class="hero-video-poster" src="${kasagRoomPoster}" width="720" height="1280" fetchpriority="high"
         alt="The KASAG bedroom with its wooden bed and leaf wall hanging">
-      <video class="hero-video" data-video-sdr="${kasagRoomVideo}" poster="${kasagRoomPoster}" autoplay muted loop playsinline preload="metadata"
+      <video class="hero-video" data-video-hdr="${kasagRoomHdr}" data-video-sdr="${kasagRoomVideo}" poster="${kasagRoomPoster}" autoplay muted loop playsinline preload="metadata"
         aria-label="${kasagRoomDescription}"></video>
     </div>
     <figcaption>

@@ -19,6 +19,10 @@ for (const width of [360, 768, 1280, 1440]) {
 
     const videos = page.locator('.hero-video');
     await expect(videos).toHaveCount(2);
+    await expect(videos.nth(0)).toHaveAttribute('data-video-hdr', '/videos/kasag-tour-hdr.mp4');
+    await expect(videos.nth(0)).toHaveAttribute('data-video-sdr', '/videos/kasag-tour.mp4');
+    await expect(videos.nth(1)).toHaveAttribute('data-video-hdr', '/videos/kasag-hero-hdr.mp4');
+    await expect(videos.nth(1)).toHaveAttribute('data-video-sdr', '/videos/kasag-hero-sdr.mp4');
 
     for (let i = 0; i < 2; i++) {
       const video = videos.nth(i);
@@ -30,6 +34,9 @@ for (const width of [360, 768, 1280, 1440]) {
       await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
       await expect(video).toHaveJSProperty('paused', false);
       await expect(video).toHaveJSProperty('controls', false);
+      await expect(video).toHaveCSS('opacity', '1');
+      await expect(video).toHaveCSS('filter', 'none');
+      await expect(video).toHaveCSS('mix-blend-mode', 'normal');
       await expect(card.getByRole('link', { name: 'View full video' })).toBeVisible();
     }
 
